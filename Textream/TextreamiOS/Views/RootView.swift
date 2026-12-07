@@ -198,7 +198,7 @@ struct RootView: View {
                 Label("Script", systemImage: "text.alignleft")
                     .font(.headline)
                 Spacer()
-                Text(String(format: NSLocalizedString("%d words", comment: ""), model.normalizedScript.words.count))
+                Text(String(format: TextreamStrings.string("%d words", comment: ""), model.normalizedScript.words.count))
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
 
@@ -291,7 +291,7 @@ struct RootView: View {
                         Text("Speed")
                             .font(.subheadline.weight(.semibold))
                         Spacer()
-                        Text(String(format: NSLocalizedString("%.1f words/s", comment: ""), model.scrollSpeed))
+                        Text(String(format: TextreamStrings.string("%.1f words/s", comment: ""), model.scrollSpeed))
                             .font(.caption.monospacedDigit())
                             .foregroundStyle(.secondary)
                     }
@@ -429,8 +429,8 @@ struct RootView: View {
     }
 
     private var startSessionLabel: String {
-        if model.sessionMode == .record { return NSLocalizedString("Open Camera", comment: "") }
-        return model.mirrorEnabled ? NSLocalizedString("Start Mirror Mode", comment: "") : NSLocalizedString("Start Prompter", comment: "")
+        if model.sessionMode == .record { return TextreamStrings.string("Open Camera", comment: "") }
+        return model.mirrorEnabled ? TextreamStrings.string("Start Mirror Mode", comment: "") : TextreamStrings.string("Start Prompter", comment: "")
     }
 
     @ViewBuilder

@@ -819,6 +819,7 @@ final class PromptUITextView: UITextView {
     }
 }
 
+@MainActor
 private final class PromptScrollDisplayLinkTarget: NSObject {
     weak var textView: PromptUITextView?
 

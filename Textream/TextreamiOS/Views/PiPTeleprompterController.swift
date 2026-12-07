@@ -38,6 +38,8 @@ final class PiPTeleprompterController: NSObject,
     private var shouldStartPictureInPictureAfterFirstFrame = false
     private var pictureInPictureStartRequestedAt: CFTimeInterval?
     private var lastRendererRecoveryAt: CFTimeInterval = 0
+    private var isAudioSessionInterrupted = false
+    private var isCaptureSessionInterrupted = false
     private var diagnosticTickCount = 0
     private var lastDiagnosticTickAt: CFTimeInterval = 0
     private var lastRendererSnapshot = ""
@@ -47,6 +49,7 @@ final class PiPTeleprompterController: NSObject,
         sampleBufferLayer.videoGravity = .resizeAspect
         sampleBufferLayer.backgroundColor = UIColor.black.cgColor
         configureTimebase()
+        installSystemInterruptionObservers()
 
         guard Self.isSupported else { return }
         let source = AVPictureInPictureController.ContentSource(
@@ -124,6 +127,95 @@ final class PiPTeleprompterController: NSObject,
             isStarting = false
             shouldStartPictureInPictureAfterFirstFrame = false
             stopDisplayLink()
+        }
+    }
+
+    private var isSystemMediaInterrupted: Bool {
+        isAudioSessionInterrupted || isCaptureSessionInterrupted
+    }
+
+    private func installSystemInterruptionObservers() {
+        let center = NotificationCenter.default
+        center.addObserver(
+            self,
+            selector: #selector(audioSessionInterruptionNotification(_:)),
+            name: AVAudioSession.interruptionNotification,
+            object: AVAudioSession.sharedInstance()
+        )
+        center.addObserver(
+            self,
+            selector: #selector(captureSessionWasInterruptedNotification(_:)),
+            name: AVCaptureSession.wasInterruptedNotification,
+            object: nil
+        )
+        center.addObserver(
+            self,
+            selector: #selector(captureSessionInterruptionEndedNotification(_:)),
+            name: AVCaptureSession.interruptionEndedNotification,
+            object: nil
+        )
+    }
+
+    @objc nonisolated private func audioSessionInterruptionNotification(_ notification: Notification) {
+        let rawType = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+        Task { @MainActor [weak self] in
+            self?.handleAudioSessionInterruption(rawType: rawType)
+        }
+    }
+
+    @objc nonisolated private func captureSessionWasInterruptedNotification(_ notification: Notification) {
+        Task { @MainActor [weak self] in
+            self?.setCaptureSessionInterrupted(true)
+        }
+    }
+
+    @objc nonisolated private func captureSessionInterruptionEndedNotification(_ notification: Notification) {
+        Task { @MainActor [weak self] in
+            self?.setCaptureSessionInterrupted(false)
+        }
+    }
+
+    private func handleAudioSessionInterruption(rawType: UInt?) {
+        guard let rawType,
+              let type = AVAudioSession.InterruptionType(rawValue: rawType) else { return }
+
+        switch type {
+        case .began:
+            isAudioSessionInterrupted = true
+            PiPDiagnostics.shared.log("PiP recovery paused: audio session interrupted")
+        case .ended:
+            isAudioSessionInterrupted = false
+            PiPDiagnostics.shared.log("PiP audio interruption ended")
+            recoverAfterSystemInterruptionIfPossible()
+        @unknown default:
+            break
+        }
+    }
+
+    private func setCaptureSessionInterrupted(_ interrupted: Bool) {
+        isCaptureSessionInterrupted = interrupted
+        PiPDiagnostics.shared.log(
+            interrupted
+                ? "PiP recovery paused: capture session interrupted"
+                : "PiP capture interruption ended"
+        )
+        if !interrupted {
+            recoverAfterSystemInterruptionIfPossible()
+        }
+    }
+
+    private func recoverAfterSystemInterruptionIfPossible() {
+        guard !isSystemMediaInterrupted else {
+            PiPDiagnostics.shared.log("PiP recovery still deferred: another media interruption is active")
+            return
+        }
+
+        recoverRendererIfNeeded(force: true)
+        // If PiP is still active but its display link was stopped during a
+        // transient renderer failure, resume frame production after the
+        // system has released the camera/audio resources.
+        if isPictureInPictureActive, displayLink == nil {
+            startDisplayLink()
         }
     }
 
@@ -258,7 +350,8 @@ final class PiPTeleprompterController: NSObject,
     /// AVKit may temporarily revoke video-decoder resources when another
     /// system camera app takes control. A failed sample-buffer renderer stays
     /// unable to accept frames until it is flushed back to the unknown state.
-    private func recoverRendererIfNeeded() {
+    private func recoverRendererIfNeeded(force: Bool = false) {
+        guard !isSystemMediaInterrupted else { return }
         let sampleRenderer = sampleBufferLayer.sampleBufferRenderer
         guard sampleRenderer.status == .failed || sampleRenderer.requiresFlushToResumeDecoding else {
             return
@@ -266,7 +359,7 @@ final class PiPTeleprompterController: NSObject,
 
         // Avoid repeatedly flushing while iOS still owns the decoder resources.
         let now = CACurrentMediaTime()
-        guard now - lastRendererRecoveryAt >= 1.0 else { return }
+        guard force || now - lastRendererRecoveryAt >= 1.0 else { return }
         lastRendererRecoveryAt = now
         PiPDiagnostics.shared.log("Renderer recovery flush begin; status=\(String(describing: sampleRenderer.status)); ready=\(sampleRenderer.isReadyForMoreMediaData); flushRequired=\(sampleRenderer.requiresFlushToResumeDecoding); error=\(String(describing: sampleRenderer.error))")
 

@@ -49,7 +49,7 @@ final class PromptSessionController {
     private(set) var isPromptRunning = false
     private(set) var showsCamera: Bool
     private(set) var timerWordProgress: Double = 0
-    private(set) var preparationMessage = NSLocalizedString("Preparing…", comment: "")
+    private(set) var preparationMessage = TextreamStrings.string("Preparing…", comment: "")
     private(set) var isUserScrolling = false
     private(set) var isSpeechReady = false
     private(set) var scrollSpeed: Double
@@ -131,42 +131,42 @@ final class PromptSessionController {
     }
 
     var statusText: String {
-        if captureController.isSaving { return NSLocalizedString("Saving to Photos…", comment: "") }
-        if captureController.recordingState == .starting { return NSLocalizedString("Preparing recording…", comment: "") }
-        if captureController.recordingState == .stopping { return NSLocalizedString("Finishing recording…", comment: "") }
+        if captureController.isSaving { return TextreamStrings.string("Saving to Photos…", comment: "") }
+        if captureController.recordingState == .starting { return TextreamStrings.string("Preparing recording…", comment: "") }
+        if captureController.recordingState == .stopping { return TextreamStrings.string("Finishing recording…", comment: "") }
         if captureController.isActivelyRecording {
             return Self.durationString(captureController.elapsedRecordingTime)
         }
         if !isPrepared { return preparationMessage }
-        if isFinished { return NSLocalizedString("Script complete", comment: "") }
+        if isFinished { return TextreamStrings.string("Script complete", comment: "") }
         if !isPromptRunning {
             if configuration.sessionMode == .record {
                 return captureController.canRetrySave
-                    ? NSLocalizedString("Recording pending", comment: "")
-                    : (canRecord ? NSLocalizedString("Ready to record", comment: "") : NSLocalizedString("Recording unavailable", comment: ""))
+                    ? TextreamStrings.string("Recording pending", comment: "")
+                    : (canRecord ? TextreamStrings.string("Ready to record", comment: "") : TextreamStrings.string("Recording unavailable", comment: ""))
             }
-            return NSLocalizedString("Paused", comment: "")
+            return TextreamStrings.string("Paused", comment: "")
         }
         switch configuration.followMode {
         case .classic:
-            return NSLocalizedString("Auto-scrolling", comment: "")
+            return TextreamStrings.string("Auto-scrolling", comment: "")
         case .voiceActivated:
-            return speechFollower.isSpeaking ? NSLocalizedString("Following your voice", comment: "") : NSLocalizedString("Waiting for your voice", comment: "")
+            return speechFollower.isSpeaking ? TextreamStrings.string("Following your voice", comment: "") : TextreamStrings.string("Waiting for your voice", comment: "")
         case .wordTracking:
-            return speechFollower.isStarting ? NSLocalizedString("Starting speech recognition…", comment: "") : NSLocalizedString("Following your words", comment: "")
+            return speechFollower.isStarting ? TextreamStrings.string("Starting speech recognition…", comment: "") : TextreamStrings.string("Following your words", comment: "")
         }
     }
 
     func prepare() async {
         guard !isPrepared else { return }
-        preparationMessage = NSLocalizedString("Preparing speech…", comment: "")
+        preparationMessage = TextreamStrings.string("Preparing speech…", comment: "")
         let speechReady = await speechFollower.prepare(
             source: prompt,
             mode: configuration.followMode,
             localeIdentifier: configuration.speechLocaleIdentifier
         )
 
-        preparationMessage = showsCamera ? NSLocalizedString("Preparing camera…", comment: "") : NSLocalizedString("Preparing microphone…", comment: "")
+        preparationMessage = showsCamera ? TextreamStrings.string("Preparing camera…", comment: "") : TextreamStrings.string("Preparing microphone…", comment: "")
         let captureReady = await captureController.prepare(
             cameraEnabled: showsCamera,
             audioEnabled: configuration.requiresAudioCapture,
@@ -174,7 +174,7 @@ final class PromptSessionController {
             cameraRequired: configuration.sessionMode == .record
         )
         if configuration.sessionMode == .record, captureReady {
-            preparationMessage = NSLocalizedString("Preparing Photos…", comment: "")
+            preparationMessage = TextreamStrings.string("Preparing Photos…", comment: "")
             _ = await captureController.preparePhotosAccessForRecording()
         }
         guard !Task.isCancelled else { return }

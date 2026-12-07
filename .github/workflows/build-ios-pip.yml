@@ -1,6 +1,9 @@
 name: Build Textream iOS 17 PiP
 
 on:
+  push:
+    branches:
+      - pip-floating
   pull_request:
     branches:
       - ios17-compat

@@ -487,7 +487,7 @@ enum RootFloatingActionLayout {
     static let clearanceGap: CGFloat = 12
     static let portraitBottomPadding: CGFloat = 12
     static let landscapeBottomPadding: CGFloat = 18
-    static let fallbackOverlayHeight: CGFloat = buttonMinimumHeight + landscapeBottomPadding
+    static let fallbackOverlayHeight: CGFloat = buttonMinimumHeight * 2 + 10 + landscapeBottomPadding
 
     static func contentBottomClearance(measuredOverlayHeight: CGFloat) -> CGFloat {
         max(measuredOverlayHeight, fallbackOverlayHeight) + clearanceGap

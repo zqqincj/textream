@@ -187,7 +187,7 @@ struct RootView: View {
                 .font(.system(size: 17, weight: .semibold))
                 .frame(width: 38, height: 38)
         }
-        .buttonStyle(.glass)
+        .buttonStyle(.bordered)
         .accessibilityLabel("Settings")
         .accessibilityIdentifier("settingsButton")
     }
@@ -212,7 +212,7 @@ struct RootView: View {
                     Image(systemName: "arrow.up.left.and.arrow.down.right")
                         .font(.system(size: 13, weight: .semibold))
                         .frame(width: 32, height: 32)
-                        .glassEffect(.regular.interactive(), in: .circle)
+                        .background(.ultraThinMaterial, in: Circle())
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                 }
@@ -248,7 +248,7 @@ struct RootView: View {
         .padding(20)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(.black.opacity(0.2), in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .glassEffect(.regular.tint(.black.opacity(0.12)), in: .rect(cornerRadius: 28))
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
     }
 
     private func useSuggestedLanguage() {
@@ -271,7 +271,7 @@ struct RootView: View {
                     .font(.caption2.weight(.bold))
                     .foregroundStyle(.secondary)
 
-                GlassEffectContainer(spacing: 8) {
+                Group {
                     HStack(spacing: 8) {
                         ForEach(FollowMode.allCases) { mode in
                             followModeButton(mode)
@@ -348,7 +348,7 @@ struct RootView: View {
         .padding(20)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(.black.opacity(0.17), in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .glassEffect(.regular.tint(.black.opacity(0.1)), in: .rect(cornerRadius: 28))
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
     }
 
     /// On a partially folded display the script takes the upright half of a
@@ -403,11 +403,7 @@ struct RootView: View {
             .padding(.horizontal, horizontalPadding)
             .padding(.bottom, bottomPadding)
             .frame(maxWidth: .infinity)
-            .onGeometryChange(for: CGFloat.self) { proxy in
-                proxy.size.height
-            } action: { height in
-                floatingActionOverlayHeight = height
-            }
+            
     }
 
     private var startSessionButton: some View {
@@ -421,7 +417,7 @@ struct RootView: View {
             .font(.headline)
             .frame(maxWidth: .infinity, minHeight: RootFloatingActionLayout.buttonMinimumHeight)
         }
-        .buttonStyle(.glassProminent)
+        .buttonStyle(.borderedProminent)
         .tint(.indigo)
         .disabled(!model.canStart)
         .accessibilityIdentifier("startSessionButton")
@@ -454,11 +450,11 @@ struct RootView: View {
 
         if model.followMode == mode {
             button
-                .buttonStyle(.glassProminent)
+                .buttonStyle(.borderedProminent)
                 .tint(.indigo)
         } else {
             button
-                .buttonStyle(.glass)
+                .buttonStyle(.bordered)
         }
     }
 }
@@ -522,7 +518,7 @@ private struct ExpandedScriptEditor: View {
                             commitDraft()
                             dismiss()
                         }
-                            .buttonStyle(.glassProminent)
+                            .buttonStyle(.borderedProminent)
                     }
 
                     ToolbarItemGroup(placement: .keyboard) {

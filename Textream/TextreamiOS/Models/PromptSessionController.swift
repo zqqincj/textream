@@ -393,11 +393,11 @@ final class PromptSessionController {
     }
 
     func shutdown() {
-        pipController.stop()
+        pipController.shutdown()
         progressTimer?.invalidate()
         progressTimer = nil
         speechFollower.stop()
-        captureController.stopSession()
+        captureController.shutdown()
         isAdjustingScrollSpeed = false
         isPromptRunning = false
     }

@@ -240,6 +240,18 @@ final class CaptureController: NSObject, AVCaptureAudioDataOutputSampleBufferDel
             && (!audioEnabled || isAudioAvailable)
     }
 
+    /// Permanently tears down this capture controller's notification observers.
+    /// Use only when the prompt session itself is closing, not when pausing.
+    func shutdown() {
+        let removedObserverCount = notificationTokens.count
+        for token in notificationTokens {
+            NotificationCenter.default.removeObserver(token)
+        }
+        notificationTokens.removeAll()
+        PiPDiagnostics.shared.log("CaptureController shutdown; removed observers=\(removedObserverCount)")
+        stopSession()
+    }
+
     func stopSession() {
         configurationGeneration &+= 1
         if isRecording { stopRecording() }

@@ -35,6 +35,9 @@ final class PiPTeleprompterController: NSObject,
     private var formatDescription: CMVideoFormatDescription?
     private var frameIndex: Int64 = 0
     private var isPlaying = true
+    private var pendingPlaybackPause: Task<Void, Never>?
+    private var isShuttingDown = false
+    private let diagnosticID = String(UUID().uuidString.prefix(8))
     private var shouldStartPictureInPictureAfterFirstFrame = false
     private var pictureInPictureStartRequestedAt: CFTimeInterval?
     private var lastRendererRecoveryAt: CFTimeInterval = 0
@@ -91,8 +94,8 @@ final class PiPTeleprompterController: NSObject,
 
     func start() {
         let sampleRenderer = sampleBufferLayer.sampleBufferRenderer
-        PiPDiagnostics.shared.log("PiP start requested; supported=\(Self.isSupported); status=\(String(describing: sampleRenderer.status)); ready=\(sampleRenderer.isReadyForMoreMediaData); active=\(isPictureInPictureActive); starting=\(isStarting)")
-        guard Self.isSupported, pipController != nil,
+        PiPDiagnostics.shared.log("PiP[\(diagnosticID)] start requested; supported=\(Self.isSupported); status=\(String(describing: sampleRenderer.status)); ready=\(sampleRenderer.isReadyForMoreMediaData); active=\(isPictureInPictureActive); starting=\(isStarting)")
+        guard !isShuttingDown, Self.isSupported, pipController != nil,
               let hostView, hostView.window != nil,
               hostView.bounds.width > 0, hostView.bounds.height > 0 else {
             errorMessage = "悬浮提词显示层尚未准备好，请稍候再试。"
@@ -116,8 +119,36 @@ final class PiPTeleprompterController: NSObject,
     }
 
     func setPlaybackState(isPlaying: Bool) {
+        guard !isShuttingDown else { return }
+        pendingPlaybackPause?.cancel()
+        pendingPlaybackPause = nil
         self.isPlaying = isPlaying
         pipController?.invalidatePlaybackState()
+    }
+
+    /// Ends this session's PiP ownership and unregisters all system observers.
+    /// Keep the AVKit delegate until its asynchronous stop callback arrives.
+    func shutdown() {
+        guard !isShuttingDown else { return }
+        isShuttingDown = true
+        pendingPlaybackPause?.cancel()
+        pendingPlaybackPause = nil
+        NotificationCenter.default.removeObserver(self)
+        PiPDiagnostics.shared.log("PiP[\(diagnosticID)] shutdown requested")
+        if pipController?.isPictureInPictureActive == true {
+            pipController?.stopPictureInPicture()
+        } else {
+            stop()
+            finishShutdown()
+        }
+    }
+
+    private func finishShutdown() {
+        stopDisplayLink()
+        pipController?.delegate = nil
+        pipController = nil
+        hostView = nil
+        PiPDiagnostics.shared.log("PiP[\(diagnosticID)] shutdown complete")
     }
 
     func stop() {
@@ -182,7 +213,7 @@ final class PiPTeleprompterController: NSObject,
         switch type {
         case .began:
             isAudioSessionInterrupted = true
-            PiPDiagnostics.shared.log("PiP recovery paused: audio session interrupted")
+            PiPDiagnostics.shared.log("PiP[\(diagnosticID)] recovery paused: audio session interrupted")
         case .ended:
             isAudioSessionInterrupted = false
             PiPDiagnostics.shared.log("PiP audio interruption ended")
@@ -196,8 +227,8 @@ final class PiPTeleprompterController: NSObject,
         isCaptureSessionInterrupted = interrupted
         PiPDiagnostics.shared.log(
             interrupted
-                ? "PiP recovery paused: capture session interrupted"
-                : "PiP capture interruption ended"
+                ? "PiP[\(diagnosticID)] recovery paused: capture session interrupted"
+                : "PiP[\(diagnosticID)] capture interruption ended"
         )
         if !interrupted {
             recoverAfterSystemInterruptionIfPossible()
@@ -383,9 +414,33 @@ final class PiPTeleprompterController: NSObject,
         _ pictureInPictureController: AVPictureInPictureController,
         setPlaying playing: Bool
     ) {
-        isPlaying = playing
-        PiPDiagnostics.shared.log("PiP playback delegate setPlaying=\(playing)")
-        onPlaybackChanged?(playing)
+        if playing {
+            pendingPlaybackPause?.cancel()
+            pendingPlaybackPause = nil
+            isPlaying = true
+            PiPDiagnostics.shared.log("PiP[\(diagnosticID)] playback delegate setPlaying=true")
+            onPlaybackChanged?(true)
+            return
+        }
+
+        // iOS can report a transient PiP pause while another app (notably
+        // Camera) interrupts this app's audio/capture session. Give the
+        // interruption notifications time to arrive before treating it as
+        // an intentional user pause.
+        pendingPlaybackPause?.cancel()
+        PiPDiagnostics.shared.log("PiP[\(diagnosticID)] playback delegate setPlaying=false; awaiting interruption check")
+        pendingPlaybackPause = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 350_000_000)
+            guard let self, !Task.isCancelled else { return }
+            self.pendingPlaybackPause = nil
+            guard !self.isSystemMediaInterrupted else {
+                PiPDiagnostics.shared.log("PiP[\(self.diagnosticID)] ignored transient pause during system interruption")
+                return
+            }
+            self.isPlaying = false
+            PiPDiagnostics.shared.log("PiP[\(self.diagnosticID)] playback pause confirmed")
+            self.onPlaybackChanged?(false)
+        }
     }
 
     func pictureInPictureControllerTimeRangeForPlayback(
@@ -439,8 +494,9 @@ final class PiPTeleprompterController: NSObject,
         isStarting = false
         shouldStartPictureInPictureAfterFirstFrame = false
         isPictureInPictureActive = false
-        PiPDiagnostics.shared.log("PiP didStop; renderer=\(String(describing: sampleBufferLayer.sampleBufferRenderer.status)); frames=\(frameIndex)")
+        PiPDiagnostics.shared.log("PiP[\(diagnosticID)] didStop; renderer=\(String(describing: sampleBufferLayer.sampleBufferRenderer.status)); frames=\(frameIndex)")
         stopDisplayLink()
+        if isShuttingDown { finishShutdown() }
     }
 
     func pictureInPictureController(
@@ -452,8 +508,9 @@ final class PiPTeleprompterController: NSObject,
         pictureInPictureStartRequestedAt = nil
         isPictureInPictureActive = false
         errorMessage = error.localizedDescription
-        PiPDiagnostics.shared.log("PiP failedToStart: \(error.localizedDescription)")
+        PiPDiagnostics.shared.log("PiP[\(diagnosticID)] failedToStart: \(error.localizedDescription)")
         stopDisplayLink()
+        if isShuttingDown { finishShutdown() }
     }
 }
 

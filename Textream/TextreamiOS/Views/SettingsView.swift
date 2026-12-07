@@ -380,7 +380,7 @@ extension SettingsView {
         let audioSession = AVAudioSession.sharedInstance()
         if audioSession.availableInputs?.isEmpty ?? true {
             try? audioSession.setCategory(.playAndRecord, mode: .videoRecording,
-                                          options: [.allowBluetoothHFP, .defaultToSpeaker])
+                                          options: [.allowBluetooth, .defaultToSpeaker])
         }
         microphones = (audioSession.availableInputs ?? []).map { ($0.uid, $0.portName) }
     }

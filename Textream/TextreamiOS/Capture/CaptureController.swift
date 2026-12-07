@@ -658,7 +658,9 @@ final class CaptureController: NSObject, AVCaptureAudioDataOutputSampleBufferDel
         if audioEnabled {
             session.usesApplicationAudioSession = true
             session.automaticallyConfiguresApplicationAudioSession = true
-            session.configuresApplicationAudioSessionForBluetoothHighQualityRecording = true
+            if #available(iOS 26.0, *) {
+                session.configuresApplicationAudioSessionForBluetoothHighQualityRecording = true
+            }
         }
         applyMovieConnectionSettings()
         return configuredVideoDevice

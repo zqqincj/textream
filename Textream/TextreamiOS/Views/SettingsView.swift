@@ -255,7 +255,7 @@ struct OpenDyslexicLicenseView: View {
             forResource: "OpenDyslexic-OFL",
             withExtension: "txt"
         ), let text = try? String(contentsOf: url, encoding: .utf8) else {
-            return "The OpenDyslexic font is distributed under the SIL Open Font License 1.1."
+            return NSLocalizedString("The OpenDyslexic font is distributed under the SIL Open Font License 1.1.", comment: "")
         }
         return text
     }
@@ -283,7 +283,7 @@ enum TextreamAppInfo {
     static func versionLabel(from infoDictionary: [String: Any]) -> String {
         guard let version = infoDictionary["CFBundleShortVersionString"] as? String,
               !version.isEmpty else {
-            return "Version unknown"
+            return NSLocalizedString("Version unknown", comment: "")
         }
         guard let build = infoDictionary["CFBundleVersion"] as? String,
               !build.isEmpty else {

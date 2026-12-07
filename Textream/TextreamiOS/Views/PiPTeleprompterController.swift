@@ -97,6 +97,10 @@ final class PiPTeleprompterController: NSObject,
         frameIndex = 0
         sampleBufferLayer.flush()
         formatDescription = nil
+        // Frame timestamps restart at zero for each PiP session. Recreate the
+        // timebase at the same point so the first frames are not treated as
+        // already expired after the controller has been alive for a while.
+        configureTimebase()
         startDisplayLink()
         renderFrame()
     }

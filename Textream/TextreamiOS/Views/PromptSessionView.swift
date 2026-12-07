@@ -19,15 +19,18 @@ struct PromptSessionView: View {
     @State private var showsSessionControls = true
     @State private var isOuterDisplayAvailable = false
     @AppStorage("ios.showsScriptOnOuterDisplay") private var showsScriptOnOuterDisplay = true
+    private let startsInPictureInPicture: Bool
     private let onScrollSpeedChanged: (Double) -> Void
     private let onDisplaySettingsChanged: (PromptDisplaySettings) -> Void
 
     init(
         configuration: PromptSessionConfiguration,
+        startsInPictureInPicture: Bool = false,
         onScrollSpeedChanged: @escaping (Double) -> Void = { _ in },
         onDisplaySettingsChanged: @escaping (PromptDisplaySettings) -> Void = { _ in }
     ) {
-         self.onScrollSpeedChanged = onScrollSpeedChanged
+        self.startsInPictureInPicture = startsInPictureInPicture
+        self.onScrollSpeedChanged = onScrollSpeedChanged
         self.onDisplaySettingsChanged = onDisplaySettingsChanged
         _controller = State(initialValue: PromptSessionController(configuration: configuration))
         _displaySettings = State(
@@ -292,6 +295,12 @@ struct PromptSessionView: View {
         }
         .task {
             await controller.prepare()
+            guard startsInPictureInPicture else { return }
+            // Let SwiftUI attach the sample-buffer host to its window before
+            // starting PiP. The user's confirmation on the home screen is the
+            // explicit action that requested this floating session.
+            await Task.yield()
+            controller.togglePictureInPicture()
         }
         .onChange(of: scenePhase) { _, phase in
             updateIdleTimer(for: phase)

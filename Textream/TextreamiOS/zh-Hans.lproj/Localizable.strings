@@ -217,4 +217,7 @@
 "Bright" = "明亮";
 
 "Prepare floating prompt" = "进入悬浮提词";
+"Start floating prompt?" = "确认开启悬浮提词？";
+"Confirm" = "确认";
+"Textream will open the teleprompter and start Picture in Picture automatically." = "确认后将进入提词页面，并自动开启画中画悬浮窗。";
 "Stop floating prompt" = "关闭悬浮提词";

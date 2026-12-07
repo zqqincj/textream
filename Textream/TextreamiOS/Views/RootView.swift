@@ -6,6 +6,7 @@ struct RootView: View {
     @State private var floatingActionOverlayHeight = RootFloatingActionLayout.fallbackOverlayHeight
     @State private var isShowingExpandedScriptEditor = false
     @State private var isInlineScriptEditorFocused = false
+    @State private var isConfirmingFloatingPrompt = false
     @State private var languageSuggestions = SpeechLanguageSuggestionCoordinator()
     @State private var foldLayout: PromptFoldLayout?
 
@@ -89,7 +90,8 @@ struct RootView: View {
         ) {
             PromptSessionView(
                 configuration: model.configuration(),
-                 onScrollSpeedChanged: { speed in
+                startsInPictureInPicture: model.shouldStartFloatingPrompt,
+                onScrollSpeedChanged: { speed in
                     model.scrollSpeed = speed
                 },
                 onDisplaySettingsChanged: { settings in
@@ -99,6 +101,20 @@ struct RootView: View {
                     model.fontSize = settings.fontSize
                 }
             )
+        }
+        .alert(
+            TextreamStrings.string("Start floating prompt?", comment: ""),
+            isPresented: $isConfirmingFloatingPrompt
+        ) {
+            Button(TextreamStrings.string("Cancel", comment: ""), role: .cancel) {}
+            Button(TextreamStrings.string("Confirm", comment: "")) {
+                model.startFloatingSession()
+            }
+        } message: {
+            Text(TextreamStrings.string(
+                "Textream will open the teleprompter and start Picture in Picture automatically.",
+                comment: ""
+            ))
         }
         .onChange(of: model.sessionMode) { _, mode in
             if mode == .record { model.cameraEnabled = true }
@@ -413,7 +429,7 @@ struct RootView: View {
 
     private var floatingPromptButton: some View {
         Button {
-            model.startFloatingSession()
+            isConfirmingFloatingPrompt = true
         } label: {
             HStack(spacing: 10) {
                 Image(systemName: "pip.enter")

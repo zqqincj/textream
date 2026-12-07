@@ -14,16 +14,10 @@ struct OuterDisplayPromptAccessory<Prompt: View>: ViewModifier {
     let prompt: () -> Prompt
 
     func body(content: Content) -> some View {
-        if #available(iOS 27.1, *) {
-            content.sceneAccessory {
-                CameraCaptureAccessory(isEnabled: $isEnabled) {
-                    prompt()
-                }
-                .onAvailabilityChange { isAvailable = $0 }
-            }
-        } else {
-            content
-        }
+        // The outer-display camera accessory is an iOS 27.1 feature.
+        // iOS 17 devices keep the regular in-app prompt presentation.
+        content
+            .onAppear { isAvailable = false }
     }
 }
 

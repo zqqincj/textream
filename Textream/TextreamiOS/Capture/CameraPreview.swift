@@ -79,8 +79,6 @@ final class CameraPreviewView: UIView {
     private var rotationObservationGeneration = 0
     private var rotationState = CameraRotationState()
     private var lastMirrored: Bool?
-    /// An `AVCaptureDeviceDirectionCoordinator` on iOS 27.1 and later.
-    private var directionCoordinator: AnyObject?
     private var cameraFacing = CameraFacing()
 
     override init(frame: CGRect) {
@@ -105,11 +103,9 @@ final class CameraPreviewView: UIView {
         super.didMoveToWindow()
         guard window != nil else {
             invalidateRotationCoordinator()
-            directionCoordinator = nil
             cameraFacing = CameraFacing()
             return
         }
-        installDirectionCoordinatorIfPossible()
         installRotationCoordinatorIfPossible()
         refreshRotation()
     }
@@ -195,29 +191,6 @@ final class CameraPreviewView: UIView {
         rotationCoordinator = nil
         rotationState.reset()
         lastMirrored = nil
-    }
-
-    private func installDirectionCoordinatorIfPossible() {
-        guard #available(iOS 27.1, *), window != nil, directionCoordinator == nil else { return }
-        // The handler runs on the main queue: once with the first map, then
-        // whenever a fold or unfold changes which cameras face the viewer.
-        directionCoordinator = AVCaptureDeviceDirectionCoordinator(
-            view: self,
-            deviceTypes: CaptureController.preferredCameraDeviceTypes
-        ) { [weak self] directions in
-            let facing = CameraFacing(
-                forwardDeviceIDs: Set(directions.forwardFacingDeviceDescriptors.map(\.uniqueID)),
-                backwardDeviceIDs: Set(directions.backwardFacingDeviceDescriptors.map(\.uniqueID))
-            )
-            MainActor.assumeIsolated { [weak self] in
-                guard let self, self.cameraFacing != facing else { return }
-                self.cameraFacing = facing
-                CATransaction.begin()
-                CATransaction.setDisableActions(true)
-                self.applyMirroring()
-                CATransaction.commit()
-            }
-        }
     }
 
     private func applyMirroring() {

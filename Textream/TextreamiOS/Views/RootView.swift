@@ -198,7 +198,7 @@ struct RootView: View {
                 Label("Script", systemImage: "text.alignleft")
                     .font(.headline)
                 Spacer()
-                Text("\(model.normalizedScript.words.count) words")
+                Text(String(format: NSLocalizedString("%d words", comment: ""), model.normalizedScript.words.count))
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
 
@@ -291,7 +291,7 @@ struct RootView: View {
                         Text("Speed")
                             .font(.subheadline.weight(.semibold))
                         Spacer()
-                        Text(String(format: "%.1f words/s", model.scrollSpeed))
+                        Text(String(format: NSLocalizedString("%.1f words/s", comment: ""), model.scrollSpeed))
                             .font(.caption.monospacedDigit())
                             .foregroundStyle(.secondary)
                     }

@@ -931,7 +931,11 @@ final class CaptureController: NSObject, AVCaptureAudioDataOutputSampleBufferDel
                 object: session,
                 queue: nil
             ) { [weak self] _ in
-                Task { @MainActor [weak self] in self?.isInterrupted = false }
+                Task { @MainActor [weak self] in
+                    guard let self else { return }
+                    self.isInterrupted = false
+                    self.speechFollower?.captureInterruptionEnded()
+                }
             }
         )
         notificationTokens.append(

@@ -90,6 +90,16 @@ final class SpeechFollower {
         start()
     }
 
+    /// Restart recognition after iOS releases the microphone/capture session.
+    /// Keep the current follow intent and matched script position unchanged.
+    func captureInterruptionEnded() {
+        guard shouldFollow, mode == .wordTracking else { return }
+        pendingRestart?.cancel()
+        pendingRestart = nil
+        retryCount = 0
+        beginRecognition()
+    }
+
     func stop(resetProgress: Bool = false) {
         pause()
         if resetProgress {

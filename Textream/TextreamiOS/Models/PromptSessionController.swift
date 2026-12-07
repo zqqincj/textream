@@ -360,19 +360,16 @@ final class PromptSessionController {
             return
         }
 
-        // Release Textream's entire capture session while PiP is in the
-        // background. The system Camera app may need exclusive access to both
-        // camera and microphone; keeping an audio-only AVCaptureSession alive
-        // can interrupt PiP frame delivery when Camera takes those resources.
-        // Restore the original capture configuration after PiP has stopped
-        // and Textream is active again.
-        guard captureController.isSessionRunning else { return }
-        restoreCameraAfterBackground = true
-        _ = await captureController.prepare(
-            cameraEnabled: false,
-            audioEnabled: false,
-            audioAnalysisEnabled: false
-        )
+        // iOS does not allow an active camera capture session to continue as a
+        // background camera. Keep the microphone path alive for voice-follow.
+        if showsCamera {
+            restoreCameraAfterBackground = true
+            _ = await captureController.prepare(
+                cameraEnabled: false,
+                audioEnabled: configuration.requiresAudioCapture,
+                audioAnalysisEnabled: configuration.audioAnalysisEnabled
+            )
+        }
     }
 
     func handleSceneBecameActive() async {

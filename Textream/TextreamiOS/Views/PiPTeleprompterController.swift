@@ -245,7 +245,8 @@ final class PiPTeleprompterController: NSObject,
     func pictureInPictureControllerTimeRangeForPlayback(
         _ pictureInPictureController: AVPictureInPictureController
     ) -> CMTimeRange {
-        CMTimeRange(start: .zero, duration: CMTime(seconds: 3600, preferredTimescale: 600))
+        // This is a live sample-buffer stream, not a finite video asset.
+        CMTimeRange(start: .zero, duration: .positiveInfinity)
     }
 
     func pictureInPictureControllerIsPlaybackPaused(

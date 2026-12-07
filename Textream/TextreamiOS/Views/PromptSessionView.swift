@@ -50,6 +50,11 @@ struct PromptSessionView: View {
             )
             ZStack {
                 ZStack {
+                    PiPSampleBufferHost(controller: controller.pipController)
+                        .frame(width: 320, height: 180)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+
                     stageBackground
                         .accessibilityHidden(isShowingMirrorSettings)
 
@@ -216,7 +221,12 @@ struct PromptSessionView: View {
                         closeButton
                         Spacer(minLength: 0)
                         if controller.configuration.sessionMode == .read {
-                            mirrorSettingsButton(isMirrorActive: isMirrorActive)
+                            HStack(spacing: 8) {
+                                if PiPTeleprompterController.isSupported {
+                                    pictureInPictureButton
+                                }
+                                mirrorSettingsButton(isMirrorActive: isMirrorActive)
+                            }
                         } else if isOuterDisplayAvailable {
                             outerDisplayButton
                         }
@@ -285,7 +295,20 @@ struct PromptSessionView: View {
             updateIdleTimer(for: phase)
             if phase != .active {
                 finishScrollSpeedAdjustment()
-                controller.handleSceneBecameInactive()
+                Task {
+                    await controller.handleSceneBecameInactive(
+                        keepRunningInPictureInPicture:
+                            controller.pipController.isPictureInPictureActive
+                            || controller.pipController.isStarting
+                    )
+                }
+            } else {
+                Task { await controller.handleSceneBecameActive() }
+            }
+        }
+        .onChange(of: controller.pipController.isPictureInPictureActive) { _, isActive in
+            if !isActive && scenePhase == .active {
+                Task { await controller.handleSceneBecameActive() }
             }
         }
         .onDisappear {
@@ -383,6 +406,30 @@ struct PromptSessionView: View {
         .accessibilityLabel("Close")
         .accessibilityIdentifier("closeSessionButton")
         .accessibilityHidden(isShowingMirrorSettings)
+    }
+
+    private var pictureInPictureButton: some View {
+        Button {
+            controller.togglePictureInPicture()
+        } label: {
+            Image(systemName: controller.pipController.isPictureInPictureActive ? "pip.exit" : "pip.enter")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 30, height: 30)
+                .background(.ultraThinMaterial, in: Circle())
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(
+            TextreamStrings.string(
+                controller.pipController.isPictureInPictureActive
+                    ? "Stop floating prompt"
+                    : "Start floating prompt",
+                comment: ""
+            )
+        )
+        .accessibilityIdentifier("pictureInPictureButton")
     }
 
     private func mirrorSettingsButton(isMirrorActive: Bool) -> some View {

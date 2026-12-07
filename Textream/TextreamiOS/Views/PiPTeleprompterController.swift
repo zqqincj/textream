@@ -187,7 +187,7 @@ final class PiPTeleprompterController: NSObject,
         // presented it yet. PiP must not be started until the display layer
         // reports that its first frame is ready for display.
         guard shouldStartPictureInPictureAfterFirstFrame,
-              sampleBufferLayer.isReadyForDisplay else { return }
+              sampleBufferLayer.status == .rendering else { return }
 
         guard let pipController, pipController.isPictureInPicturePossible else {
             shouldStartPictureInPictureAfterFirstFrame = false

@@ -679,7 +679,7 @@ struct PromptSessionView: View {
     private var scrollSpeedIndicator: some View {
         HStack(spacing: 12) {
             Image(systemName: "chevron.left")
-            Text(String(format: NSLocalizedString("%.1f words/s", comment: ""), controller.scrollSpeed))
+            Text(String(format: TextreamStrings.string("%.1f words/s", comment: ""), controller.scrollSpeed))
                 .font(.headline.monospacedDigit())
             Image(systemName: "chevron.right")
         }
@@ -885,7 +885,7 @@ private struct MirrorSessionSettingsPanel: View {
                     HStack {
                         settingLabel("SCROLL SPEED")
                         Spacer()
-                        Text(String(format: NSLocalizedString("%.1f words/s", comment: ""), scrollSpeed.wrappedValue))
+                        Text(String(format: TextreamStrings.string("%.1f words/s", comment: ""), scrollSpeed.wrappedValue))
                             .font(.caption.monospacedDigit().weight(.semibold))
                             .foregroundStyle(.secondary)
                     }
@@ -958,32 +958,32 @@ struct RecordControlPresentation: Equatable {
             showsStopShape = false
             showsActivity = false
             isEnabled = canStartRecording
-            accessibilityLabel = NSLocalizedString("Start recording", comment: "")
-            accessibilityValue = canStartRecording ? NSLocalizedString("Ready", comment: "") : NSLocalizedString("Unavailable", comment: "")
+            accessibilityLabel = TextreamStrings.string("Start recording", comment: "")
+            accessibilityValue = canStartRecording ? TextreamStrings.string("Ready", comment: "") : TextreamStrings.string("Unavailable", comment: "")
         case .starting:
             showsStopShape = false
             showsActivity = true
             isEnabled = true
-            accessibilityLabel = NSLocalizedString("Stop recording", comment: "")
-            accessibilityValue = NSLocalizedString("Preparing recording", comment: "")
+            accessibilityLabel = TextreamStrings.string("Stop recording", comment: "")
+            accessibilityValue = TextreamStrings.string("Preparing recording", comment: "")
         case .recording:
             showsStopShape = true
             showsActivity = false
             isEnabled = true
-            accessibilityLabel = NSLocalizedString("Stop recording", comment: "")
-            accessibilityValue = NSLocalizedString("Recording", comment: "")
+            accessibilityLabel = TextreamStrings.string("Stop recording", comment: "")
+            accessibilityValue = TextreamStrings.string("Recording", comment: "")
         case .stopping:
             showsStopShape = true
             showsActivity = true
             isEnabled = false
-            accessibilityLabel = NSLocalizedString("Finishing recording", comment: "")
-            accessibilityValue = NSLocalizedString("Finishing recording", comment: "")
+            accessibilityLabel = TextreamStrings.string("Finishing recording", comment: "")
+            accessibilityValue = TextreamStrings.string("Finishing recording", comment: "")
         case .saving:
             showsStopShape = false
             showsActivity = true
             isEnabled = false
-            accessibilityLabel = NSLocalizedString("Saving recording", comment: "")
-            accessibilityValue = NSLocalizedString("Saving to Photos", comment: "")
+            accessibilityLabel = TextreamStrings.string("Saving recording", comment: "")
+            accessibilityValue = TextreamStrings.string("Saving to Photos", comment: "")
         }
     }
 }

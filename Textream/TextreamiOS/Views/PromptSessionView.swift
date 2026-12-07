@@ -5,7 +5,8 @@ struct PromptSessionView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var accessibilityReduceMotion
-    @State private var controller: PromptSessionController
+    @StateObject private var controllerStore: PromptSessionControllerStore
+    private var controller: PromptSessionController { controllerStore.controller }
     @State private var displaySettings: PromptDisplaySettings
     @State private var isClosing = false
     @State private var isConfirmingDiscard = false
@@ -32,7 +33,9 @@ struct PromptSessionView: View {
         self.startsInPictureInPicture = startsInPictureInPicture
         self.onScrollSpeedChanged = onScrollSpeedChanged
         self.onDisplaySettingsChanged = onDisplaySettingsChanged
-        _controller = State(initialValue: PromptSessionController(configuration: configuration))
+        _controllerStore = StateObject(
+            wrappedValue: PromptSessionControllerStore(configuration: configuration)
+        )
         _displaySettings = State(
             initialValue: PromptDisplaySettings(configuration: configuration)
         )

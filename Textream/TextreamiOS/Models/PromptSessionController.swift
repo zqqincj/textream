@@ -37,6 +37,20 @@ enum PromptScrollSpeedAdjustment {
     }
 }
 
+/// A reference-type owner for SwiftUI's StateObject storage.
+///
+/// PromptSessionView is frequently reconstructed as its parent updates. Keeping
+/// the session controller behind StateObject prevents those view value
+/// reconstructions from creating extra PiP/capture controllers and observers.
+@MainActor
+final class PromptSessionControllerStore: ObservableObject {
+    let controller: PromptSessionController
+
+    init(configuration: PromptSessionConfiguration) {
+        controller = PromptSessionController(configuration: configuration)
+    }
+}
+
 @Observable
 @MainActor
 final class PromptSessionController {

@@ -201,3 +201,17 @@
 "Version %@ (%@)" = "版本 %@（构建号 %@）";
 "The OpenDyslexic font is distributed under the SIL Open Font License 1.1." = "OpenDyslexic 字体依据 SIL Open Font License 1.1 许可协议发布。";
 "Speech recognizer is temporarily unavailable." = "语音识别服务暂时不可用，请稍后重试。";
+"Extra Small" = "特小";
+"Small" = "小";
+"Large" = "大";
+"Extra Large" = "特大";
+"White" = "白色";
+"Yellow" = "黄色";
+"Green" = "绿色";
+"Blue" = "蓝色";
+"Pink" = "粉色";
+"Orange" = "橙色";
+"Dim" = "很暗";
+"Low" = "较暗";
+"Medium" = "适中";
+"Bright" = "明亮";

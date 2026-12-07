@@ -10,8 +10,8 @@ import SwiftUI
 @MainActor
 @Observable
 final class PiPTeleprompterController: NSObject,
-    AVPictureInPictureControllerDelegate,
-    AVPictureInPictureSampleBufferPlaybackDelegate
+    @preconcurrency AVPictureInPictureControllerDelegate,
+    @preconcurrency AVPictureInPictureSampleBufferPlaybackDelegate
 {
     static var isSupported: Bool {
         AVPictureInPictureController.isPictureInPictureSupported()
@@ -33,8 +33,6 @@ final class PiPTeleprompterController: NSObject,
     private var displayLink: CADisplayLink?
     private var timebase: CMTimebase?
     private var formatDescription: CMVideoFormatDescription?
-    private var pixelBufferPool: CVPixelBufferPool?
-    private var pixelBufferPoolSize = CGSize.zero
     private var frameIndex: Int64 = 0
     private var isPlaying = true
     private var shouldStartPictureInPictureAfterFirstFrame = false
@@ -83,7 +81,7 @@ final class PiPTeleprompterController: NSObject,
     }
 
     func start() {
-        guard Self.isSupported, let pipController, hostView != nil else {
+        guard Self.isSupported, pipController != nil, hostView != nil else {
             errorMessage = "Picture-in-picture is not ready."
             return
         }
@@ -101,6 +99,7 @@ final class PiPTeleprompterController: NSObject,
 
     func setPlaybackState(isPlaying: Bool) {
         self.isPlaying = isPlaying
+        pipController?.invalidatePlaybackState()
     }
 
     func stop() {
@@ -177,7 +176,7 @@ final class PiPTeleprompterController: NSObject,
             allocator: kCFAllocatorDefault,
             imageBuffer: pixelBuffer,
             formatDescription: formatDescription,
-            sampleTiming: withUnsafePointer(to: timing) { $0 },
+            sampleTiming: &timing,
             sampleBufferOut: &sampleBuffer
         )
         guard status == noErr, let sampleBuffer else { return }
@@ -218,6 +217,20 @@ final class PiPTeleprompterController: NSObject,
         completionHandler()
     }
 
+    func pictureInPictureController(
+        _ pictureInPictureController: AVPictureInPictureController,
+        didTransitionToRenderSize newRenderSize: CMVideoDimensions
+    ) {
+        // The PiP system may resize its window independently of the source layer.
+        // The source keeps a stable 16:9 frame and lets AVKit scale it.
+    }
+
+    func pictureInPictureControllerShouldProhibitBackgroundAudioPlayback(
+        _ pictureInPictureController: AVPictureInPictureController
+    ) -> Bool {
+        false
+    }
+
     func pictureInPictureControllerDidStartPictureInPicture(
         _ pictureInPictureController: AVPictureInPictureController
     ) {
@@ -255,6 +268,8 @@ private final class PiPTeleprompterRenderer {
     private var textColor: UIColor = .white
     private var measuredTextHeight: CGFloat = 0
     private var cachedWidth: Int = 0
+    private var pixelBufferPool: CVPixelBufferPool?
+    private var pixelBufferPoolSize = CGSize.zero
 
     func update(
         script: String,

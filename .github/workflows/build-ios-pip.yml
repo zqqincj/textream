@@ -1,0 +1,65 @@
+name: Build Textream iOS 17 PiP
+
+on:
+  push:
+    branches:
+      - pip-floating
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-ios:
+    runs-on: macos-14
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select Xcode 16.4
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '16.4'
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Build iOS app for iOS 17+
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project Textream/Textream.xcodeproj \
+            -scheme TextreamiOS \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build 2>&1 | tee build-ios.log
+
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p package/Payload
+          cp -R build/DerivedData/Build/Products/Release-iphoneos/TextreamiOS.app package/Payload/
+          cd package
+          zip -qr ../Textream-iOS17-PiP-unsigned.ipa Payload
+          cd ..
+          unzip -t Textream-iOS17-PiP-unsigned.ipa
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Textream-iOS17-PiP-unsigned-IPA
+          path: Textream-iOS17-PiP-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Textream-iOS17-PiP-build-log
+          path: build-ios.log
+          if-no-files-found: warn
+          retention-days: 14

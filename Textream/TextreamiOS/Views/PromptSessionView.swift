@@ -303,6 +303,7 @@ struct PromptSessionView: View {
             controller.togglePictureInPicture()
         }
         .onChange(of: scenePhase) { _, phase in
+            PiPDiagnostics.shared.log("Scene phase=\(String(describing: phase)); PiP active=\(controller.pipController.isPictureInPictureActive); starting=\(controller.pipController.isStarting)")
             updateIdleTimer(for: phase)
             if phase != .active {
                 finishScrollSpeedAdjustment()
@@ -323,6 +324,7 @@ struct PromptSessionView: View {
             }
         }
         .onDisappear {
+            PiPDiagnostics.shared.log("PromptSessionView onDisappear; PiP active=\(controller.pipController.isPictureInPictureActive); starting=\(controller.pipController.isStarting); savedRecordings=\(isShowingSavedRecordings)")
             finishScrollSpeedAdjustment()
             isShowingMirrorSettings = false
             if !isShowingSavedRecordings {

@@ -918,10 +918,24 @@ final class CaptureController: NSObject, AVCaptureAudioDataOutputSampleBufferDel
         )
         notificationTokens.append(
             NotificationCenter.default.addObserver(
+                forName: AVAudioSession.interruptionNotification,
+                object: AVAudioSession.sharedInstance(),
+                queue: nil
+            ) { notification in
+                let info = notification.userInfo ?? [:]
+                let type = String(describing: info[AVAudioSessionInterruptionTypeKey])
+                let options = String(describing: info[AVAudioSessionInterruptionOptionKey])
+                let audio = AVAudioSession.sharedInstance()
+                PiPDiagnostics.shared.log("AVAudioSession interruption; type=\(type); options=\(options); category=\(audio.category.rawValue); mode=\(audio.mode.rawValue)")
+            }
+        )
+        notificationTokens.append(
+            NotificationCenter.default.addObserver(
                 forName: AVCaptureSession.wasInterruptedNotification,
                 object: session,
                 queue: nil
             ) { [weak self] _ in
+                PiPDiagnostics.shared.log("AVCaptureSession wasInterrupted")
                 Task { @MainActor [weak self] in self?.isInterrupted = true }
             }
         )
@@ -931,6 +945,7 @@ final class CaptureController: NSObject, AVCaptureAudioDataOutputSampleBufferDel
                 object: session,
                 queue: nil
             ) { [weak self] _ in
+                PiPDiagnostics.shared.log("AVCaptureSession interruptionEnded")
                 Task { @MainActor [weak self] in
                     guard let self else { return }
                     self.isInterrupted = false
@@ -946,6 +961,7 @@ final class CaptureController: NSObject, AVCaptureAudioDataOutputSampleBufferDel
             ) { [weak self] notification in
                 let message = (notification.userInfo?[AVCaptureSessionErrorKey] as? Error)?.localizedDescription
                     ?? "The capture session stopped unexpectedly."
+                PiPDiagnostics.shared.log("AVCaptureSession runtimeError: \(message)")
                 Task { @MainActor [weak self] in self?.errorMessage = message }
             }
         )

@@ -129,6 +129,15 @@ struct SettingsView: View {
                     Text("Word Tracking uses Apple Speech Recognition. Classic mode works without microphone or speech access.")
                 }
 
+                Section("Diagnostics") {
+                    ShareLink(item: PiPDiagnostics.shared.fileURL) {
+                        Label("Export PiP diagnostic log", systemImage: "square.and.arrow.up")
+                    }
+                    Text("Only system states and errors are recorded. Your script, recognized words, and audio are not included.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
                 Section("About") {
                     VStack(spacing: 12) {
                         Image("TextreamLogo")

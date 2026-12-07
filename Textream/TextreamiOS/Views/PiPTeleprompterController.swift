@@ -38,6 +38,9 @@ final class PiPTeleprompterController: NSObject,
     private var shouldStartPictureInPictureAfterFirstFrame = false
     private var pictureInPictureStartRequestedAt: CFTimeInterval?
     private var lastRendererRecoveryAt: CFTimeInterval = 0
+    private var diagnosticTickCount = 0
+    private var lastDiagnosticTickAt: CFTimeInterval = 0
+    private var lastRendererSnapshot = ""
 
     override init() {
         super.init()
@@ -57,6 +60,7 @@ final class PiPTeleprompterController: NSObject,
     }
 
     func attach(to view: UIView) {
+        PiPDiagnostics.shared.log("PiP host attached; window=\(view.window != nil); bounds=\(Int(view.bounds.width))x\(Int(view.bounds.height))")
         hostView = view
         view.backgroundColor = .clear
         view.isUserInteractionEnabled = false
@@ -83,6 +87,8 @@ final class PiPTeleprompterController: NSObject,
     }
 
     func start() {
+        let sampleRenderer = sampleBufferLayer.sampleBufferRenderer
+        PiPDiagnostics.shared.log("PiP start requested; supported=\(Self.isSupported); status=\(String(describing: sampleRenderer.status)); ready=\(sampleRenderer.isReadyForMoreMediaData); active=\(isPictureInPictureActive); starting=\(isStarting)")
         guard Self.isSupported, pipController != nil,
               let hostView, hostView.window != nil,
               hostView.bounds.width > 0, hostView.bounds.height > 0 else {
@@ -137,6 +143,9 @@ final class PiPTeleprompterController: NSObject,
 
     private func startDisplayLink() {
         stopDisplayLink()
+        diagnosticTickCount = 0
+        lastDiagnosticTickAt = CACurrentMediaTime()
+        PiPDiagnostics.shared.log("DisplayLink started")
         let link = CADisplayLink(target: self, selector: #selector(displayLinkDidFire(_:)))
         link.preferredFrameRateRange = CAFrameRateRange(
             minimum: 10,
@@ -148,16 +157,26 @@ final class PiPTeleprompterController: NSObject,
     }
 
     private func stopDisplayLink() {
+        if displayLink != nil { PiPDiagnostics.shared.log("DisplayLink stopped; enqueuedFrames=\(frameIndex)") }
         displayLink?.invalidate()
         displayLink = nil
     }
 
     @objc private func displayLinkDidFire(_ link: CADisplayLink) {
+        diagnosticTickCount += 1
+        let now = CACurrentMediaTime()
+        if now - lastDiagnosticTickAt >= 5 {
+            let sampleRenderer = sampleBufferLayer.sampleBufferRenderer
+            PiPDiagnostics.shared.log("DisplayLink heartbeat; ticks=\(diagnosticTickCount); enqueuedFrames=\(frameIndex); renderer=\(String(describing: sampleRenderer.status)); ready=\(sampleRenderer.isReadyForMoreMediaData); flushRequired=\(sampleRenderer.requiresFlushToResumeDecoding)")
+            diagnosticTickCount = 0
+            lastDiagnosticTickAt = now
+        }
         renderFrame()
     }
 
     private func renderFrame() {
         recoverRendererIfNeeded()
+        logRendererStateIfChanged()
         guard sampleBufferLayer.sampleBufferRenderer.isReadyForMoreMediaData,
               let pixelBuffer = renderer.makePixelBuffer(
                 width: Int(displaySize.width),
@@ -228,6 +247,14 @@ final class PiPTeleprompterController: NSObject,
         pipController.startPictureInPicture()
     }
 
+    private func logRendererStateIfChanged() {
+        let sampleRenderer = sampleBufferLayer.sampleBufferRenderer
+        let snapshot = "status=\(String(describing: sampleRenderer.status));ready=\(sampleRenderer.isReadyForMoreMediaData);flushRequired=\(sampleRenderer.requiresFlushToResumeDecoding);error=\(String(describing: sampleRenderer.error))"
+        guard snapshot != lastRendererSnapshot else { return }
+        lastRendererSnapshot = snapshot
+        PiPDiagnostics.shared.log("Renderer state changed: \(snapshot)")
+    }
+
     /// AVKit may temporarily revoke video-decoder resources when another
     /// system camera app takes control. A failed sample-buffer renderer stays
     /// unable to accept frames until it is flushed back to the unknown state.
@@ -241,17 +268,20 @@ final class PiPTeleprompterController: NSObject,
         let now = CACurrentMediaTime()
         guard now - lastRendererRecoveryAt >= 1.0 else { return }
         lastRendererRecoveryAt = now
+        PiPDiagnostics.shared.log("Renderer recovery flush begin; status=\(String(describing: sampleRenderer.status)); ready=\(sampleRenderer.isReadyForMoreMediaData); flushRequired=\(sampleRenderer.requiresFlushToResumeDecoding); error=\(String(describing: sampleRenderer.error))")
 
         sampleRenderer.flush()
         formatDescription = nil
         frameIndex = 0
         configureTimebase()
+        PiPDiagnostics.shared.log("Renderer recovery flush end; status=\(String(describing: sampleRenderer.status)); ready=\(sampleRenderer.isReadyForMoreMediaData); flushRequired=\(sampleRenderer.requiresFlushToResumeDecoding)")
     }
 
     private func failPictureInPictureStart(reason: String) {
         shouldStartPictureInPictureAfterFirstFrame = false
         pictureInPictureStartRequestedAt = nil
         isStarting = false
+        PiPDiagnostics.shared.log("PiP start failed: \(reason)")
         errorMessage = "悬浮提词启动失败：\(reason)"
         stopDisplayLink()
     }
@@ -261,6 +291,7 @@ final class PiPTeleprompterController: NSObject,
         setPlaying playing: Bool
     ) {
         isPlaying = playing
+        PiPDiagnostics.shared.log("PiP playback delegate setPlaying=\(playing)")
         onPlaybackChanged?(playing)
     }
 
@@ -306,6 +337,7 @@ final class PiPTeleprompterController: NSObject,
         isStarting = false
         shouldStartPictureInPictureAfterFirstFrame = false
         isPictureInPictureActive = true
+        PiPDiagnostics.shared.log("PiP didStart; renderer=\(String(describing: sampleBufferLayer.sampleBufferRenderer.status)); frames=\(frameIndex)")
     }
 
     func pictureInPictureControllerDidStopPictureInPicture(
@@ -314,6 +346,7 @@ final class PiPTeleprompterController: NSObject,
         isStarting = false
         shouldStartPictureInPictureAfterFirstFrame = false
         isPictureInPictureActive = false
+        PiPDiagnostics.shared.log("PiP didStop; renderer=\(String(describing: sampleBufferLayer.sampleBufferRenderer.status)); frames=\(frameIndex)")
         stopDisplayLink()
     }
 
@@ -326,6 +359,7 @@ final class PiPTeleprompterController: NSObject,
         pictureInPictureStartRequestedAt = nil
         isPictureInPictureActive = false
         errorMessage = error.localizedDescription
+        PiPDiagnostics.shared.log("PiP failedToStart: \(error.localizedDescription)")
         stopDisplayLink()
     }
 }

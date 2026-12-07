@@ -388,7 +388,22 @@ final class SavedRecordingsStore {
                 : workspace.sourceURL.deletingPathExtension().appendingPathExtension("mp4")
             removeTemporaryVideo(at: destination)
             do {
-                try await session.export(to: destination, as: fileType)
+                session.outputURL = destination
+                session.outputFileType = fileType
+                try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+                    session.exportAsynchronously {
+                        switch session.status {
+                        case .completed:
+                            continuation.resume()
+                        case .cancelled:
+                            continuation.resume(throwing: CancellationError())
+                        case .failed:
+                            continuation.resume(throwing: session.error ?? SavedRecordingsEditError.exportUnavailable)
+                        default:
+                            continuation.resume(throwing: SavedRecordingsEditError.exportUnavailable)
+                        }
+                    }
+                }
                 return destination
             } catch is CancellationError {
                 throw CancellationError()

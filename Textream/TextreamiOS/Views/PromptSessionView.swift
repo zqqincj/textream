@@ -958,32 +958,32 @@ struct RecordControlPresentation: Equatable {
             showsStopShape = false
             showsActivity = false
             isEnabled = canStartRecording
-            accessibilityLabel = "Start recording"
-            accessibilityValue = canStartRecording ? "Ready" : "Unavailable"
+            accessibilityLabel = NSLocalizedString("Start recording", comment: "")
+            accessibilityValue = canStartRecording ? NSLocalizedString("Ready", comment: "") : NSLocalizedString("Unavailable", comment: "")
         case .starting:
             showsStopShape = false
             showsActivity = true
             isEnabled = true
-            accessibilityLabel = "Stop recording"
-            accessibilityValue = "Preparing recording"
+            accessibilityLabel = NSLocalizedString("Stop recording", comment: "")
+            accessibilityValue = NSLocalizedString("Preparing recording", comment: "")
         case .recording:
             showsStopShape = true
             showsActivity = false
             isEnabled = true
-            accessibilityLabel = "Stop recording"
-            accessibilityValue = "Recording"
+            accessibilityLabel = NSLocalizedString("Stop recording", comment: "")
+            accessibilityValue = NSLocalizedString("Recording", comment: "")
         case .stopping:
             showsStopShape = true
             showsActivity = true
             isEnabled = false
-            accessibilityLabel = "Finishing recording"
-            accessibilityValue = "Finishing recording"
+            accessibilityLabel = NSLocalizedString("Finishing recording", comment: "")
+            accessibilityValue = NSLocalizedString("Finishing recording", comment: "")
         case .saving:
             showsStopShape = false
             showsActivity = true
             isEnabled = false
-            accessibilityLabel = "Saving recording"
-            accessibilityValue = "Saving to Photos"
+            accessibilityLabel = NSLocalizedString("Saving recording", comment: "")
+            accessibilityValue = NSLocalizedString("Saving to Photos", comment: "")
         }
     }
 }

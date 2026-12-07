@@ -58,19 +58,19 @@ enum CaptureIssue: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .cameraPermissionDenied:
-            NSLocalizedString("Camera access is turned off for Textream.", comment: "")
+            TextreamStrings.string("Camera access is turned off for Textream.", comment: "")
         case .microphonePermissionDenied:
-            NSLocalizedString("Microphone access is turned off for Textream.", comment: "")
+            TextreamStrings.string("Microphone access is turned off for Textream.", comment: "")
         case .cameraUnavailable:
-            NSLocalizedString("A camera is not available on this device.", comment: "")
+            TextreamStrings.string("A camera is not available on this device.", comment: "")
         case .microphoneUnavailable:
-            NSLocalizedString("A microphone is not available on this device.", comment: "")
+            TextreamStrings.string("A microphone is not available on this device.", comment: "")
         case .configurationFailed(let detail):
             "Camera setup failed: \(detail)"
         case .recordingUnavailable:
-            NSLocalizedString("Video recording is not available.", comment: "")
+            TextreamStrings.string("Video recording is not available.", comment: "")
         case .photosPermissionDenied:
-            NSLocalizedString("Photos access is required to save this video.", comment: "")
+            TextreamStrings.string("Photos access is required to save this video.", comment: "")
         case .saveFailed(let detail):
             "The video could not be saved: \(detail)"
         }
@@ -319,7 +319,7 @@ final class CaptureController: NSObject, AVCaptureAudioDataOutputSampleBufferDel
         do {
             url = try Self.makePendingRecordingURL()
         } catch {
-            errorMessage = String(format: NSLocalizedString("Recording setup failed: %@", comment: ""), error.localizedDescription)
+            errorMessage = String(format: TextreamStrings.string("Recording setup failed: %@", comment: ""), error.localizedDescription)
             return false
         }
         errorMessage = nil
@@ -391,7 +391,7 @@ final class CaptureController: NSObject, AVCaptureAudioDataOutputSampleBufferDel
             self.failedRecordingURL = nil
             errorMessage = nil
         } catch {
-            errorMessage = String(format: NSLocalizedString("The pending recording could not be deleted: %@", comment: ""), error.localizedDescription)
+            errorMessage = String(format: TextreamStrings.string("The pending recording could not be deleted: %@", comment: ""), error.localizedDescription)
         }
     }
 
@@ -749,7 +749,7 @@ final class CaptureController: NSObject, AVCaptureAudioDataOutputSampleBufferDel
             let duration = await Self.videoDuration(at: url)
             let assetIdentifier = try await Self.saveVideoToPhotos(url)
             failedRecordingURL = nil
-            lastSavedMessage = NSLocalizedString("Saved to Photos", comment: "")
+            lastSavedMessage = TextreamStrings.string("Saved to Photos", comment: "")
             savedRecordingsStore.remember(assetIdentifier: assetIdentifier)
             lastSavedRecording = SavedRecording(
                 assetIdentifier: assetIdentifier,
@@ -760,7 +760,7 @@ final class CaptureController: NSObject, AVCaptureAudioDataOutputSampleBufferDel
             try? FileManager.default.removeItem(at: url)
         } catch {
             failedRecordingURL = url
-            errorMessage = String(format: NSLocalizedString("%@ The recording is kept so you can retry.", comment: ""), error.localizedDescription)
+            errorMessage = String(format: TextreamStrings.string("%@ The recording is kept so you can retry.", comment: ""), error.localizedDescription)
         }
         recordingState = .idle
         endBackgroundTask()

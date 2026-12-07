@@ -10,13 +10,13 @@ nonisolated struct SpeechLanguageSuggestion: Equatable, Sendable {
     let confidence: Double
 
     var languageName: String {
-        Locale.current.localizedString(forIdentifier: detectedLanguageIdentifier)
-            ?? Locale.current.localizedString(forLanguageCode: languageCode)
+        Locale(identifier: "zh-Hans").localizedString(forIdentifier: detectedLanguageIdentifier)
+            ?? Locale(identifier: "zh-Hans").localizedString(forLanguageCode: languageCode)
             ?? detectedLanguageIdentifier
     }
 
     var localeName: String {
-        Locale.current.localizedString(forIdentifier: localeIdentifier) ?? languageName
+        Locale(identifier: "zh-Hans").localizedString(forIdentifier: localeIdentifier) ?? languageName
     }
 }
 

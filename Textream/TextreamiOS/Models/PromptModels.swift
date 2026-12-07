@@ -207,7 +207,14 @@ enum PromptFontSize: String, CaseIterable, Identifiable, Codable {
     case xl
 
     var id: String { rawValue }
-    var label: String { rawValue.uppercased() }
+    var label: String {
+        switch self {
+        case .xs: TextreamStrings.string("Extra Small", comment: "")
+        case .sm: TextreamStrings.string("Small", comment: "")
+        case .lg: TextreamStrings.string("Large", comment: "")
+        case .xl: TextreamStrings.string("Extra Large", comment: "")
+        }
+    }
 
     /// Fullscreen iPhone sizes corresponding to the four macOS size presets.
     var pointSize: CGFloat {
@@ -230,7 +237,7 @@ enum PromptColorPreset: String, CaseIterable, Identifiable, Codable {
 
     var id: String { rawValue }
 
-    var label: String { rawValue.capitalized }
+    var label: String { TextreamStrings.string(rawValue.capitalized, comment: "") }
 
     var uiColor: UIColor {
         switch self {

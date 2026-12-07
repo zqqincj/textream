@@ -153,7 +153,7 @@ final class SpeechFollower {
         }
         recognizer = activeRecognizer
         guard activeRecognizer.isAvailable else {
-            scheduleRestart(message: "Speech recognizer is temporarily unavailable.")
+            scheduleRestart(message: NSLocalizedString("Speech recognizer is temporarily unavailable.", comment: ""))
             return
         }
 

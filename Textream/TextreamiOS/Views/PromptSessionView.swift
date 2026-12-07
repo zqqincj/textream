@@ -393,16 +393,7 @@ struct PromptSessionView: View {
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(width: 30, height: 30)
-                .glassEffect(
-                    .regular
-                        .tint(
-                            (isShowingMirrorSettings || isMirrorActive)
-                                ? Color.indigo.opacity(0.32)
-                                : Color.black.opacity(0.12)
-                        )
-                        .interactive(),
-                    in: .circle
-                )
+                .background(.ultraThinMaterial, in: Circle())
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
@@ -422,16 +413,7 @@ struct PromptSessionView: View {
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(width: 30, height: 30)
-                .glassEffect(
-                    .regular
-                        .tint(
-                            showsScriptOnOuterDisplay
-                                ? Color.indigo.opacity(0.32)
-                                : Color.black.opacity(0.12)
-                        )
-                        .interactive(),
-                    in: .circle
-                )
+                .background(.ultraThinMaterial, in: Circle())
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
@@ -468,7 +450,7 @@ struct PromptSessionView: View {
             }
             .padding(.horizontal, 15)
             .frame(height: 38)
-            .glassEffect(.regular.tint(.black.opacity(0.2)), in: .capsule)
+            .background(.ultraThinMaterial, in: Capsule())
             .frame(maxWidth: isLandscape ? 500 : .infinity)
             .frame(maxWidth: .infinity)
 
@@ -484,12 +466,12 @@ struct PromptSessionView: View {
 
             if controller.configuration.sessionMode == .record {
                 if controller.captureController.canRetrySave {
-                    GlassEffectContainer(spacing: 10) {
+                    Group {
                         HStack(spacing: 10) {
                             Button("Retry Save") {
                                 Task { await controller.retrySaving() }
                             }
-                            .buttonStyle(.glassProminent)
+                            .buttonStyle(.borderedProminent)
                             .tint(.indigo)
                             .accessibilityIdentifier("retrySaveButton")
 
@@ -499,7 +481,7 @@ struct PromptSessionView: View {
                                 Image(systemName: "trash")
                                     .frame(width: 40, height: 40)
                             }
-                            .buttonStyle(.glass)
+                            .buttonStyle(.bordered)
                             .accessibilityLabel("Discard pending recording")
                             .accessibilityIdentifier("discardPendingRecordingButton")
                         }
@@ -515,7 +497,7 @@ struct PromptSessionView: View {
                 // button when capture changes state.
                 recordingControls
             } else {
-                GlassEffectContainer(spacing: 18) {
+                Group {
                     HStack(spacing: 18) {
                         Button {
                             Task { await controller.toggleCameraVisibility() }
@@ -523,7 +505,7 @@ struct PromptSessionView: View {
                             Image(systemName: controller.showsCamera ? "camera.fill" : "camera")
                                 .frame(width: 42, height: 42)
                         }
-                        .buttonStyle(.glass)
+                        .buttonStyle(.bordered)
                         .accessibilityLabel(controller.showsCamera ? "Hide camera" : "Show camera")
                         .accessibilityIdentifier("sessionCameraToggle")
 
@@ -534,7 +516,7 @@ struct PromptSessionView: View {
                                 .font(.system(size: 22, weight: .bold))
                                 .frame(width: 58, height: 52)
                         }
-                        .buttonStyle(.glassProminent)
+                        .buttonStyle(.borderedProminent)
                         .tint(.indigo)
                         .disabled(!controller.canStartPrompt || controller.isFinished)
                         .accessibilityLabel(controller.isPromptRunning ? "Pause" : "Play")
@@ -546,7 +528,7 @@ struct PromptSessionView: View {
                             Image(systemName: "backward.end.fill")
                                 .frame(width: 42, height: 42)
                         }
-                        .buttonStyle(.glass)
+                        .buttonStyle(.bordered)
                         .accessibilityLabel("Restart script")
                         .accessibilityIdentifier("restartScriptButton")
                     }
@@ -704,7 +686,7 @@ struct PromptSessionView: View {
         .foregroundStyle(.white)
         .padding(.horizontal, 18)
         .frame(height: 50)
-        .glassEffect(.regular.tint(.black.opacity(0.38)), in: .capsule)
+        .background(.ultraThinMaterial, in: Capsule())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Scroll speed")
         .accessibilityValue(String(format: "%.1f words per second", controller.scrollSpeed))
@@ -722,7 +704,7 @@ struct PromptSessionView: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
             .background(.red.opacity(0.45), in: Capsule())
-            .glassEffect(.regular.tint(.red.opacity(0.35)), in: .capsule)
+            .background(.ultraThinMaterial, in: Capsule())
             .lineLimit(2)
             .accessibilityIdentifier("sessionErrorBanner")
     }
@@ -733,7 +715,7 @@ struct PromptSessionView: View {
             .foregroundStyle(.white)
             .padding(.horizontal, 14)
             .padding(.vertical, 9)
-            .glassEffect(.regular.tint(.green.opacity(0.35)), in: .capsule)
+            .background(.ultraThinMaterial, in: Capsule())
             .accessibilityIdentifier("savedToPhotosBanner")
     }
 
@@ -803,10 +785,7 @@ private struct MirrorSessionSettingsPanel: View {
         .scrollIndicators(.hidden)
         .scrollBounceBehavior(.basedOnSize)
         .background(.black.opacity(0.48), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .glassEffect(
-            .regular.tint(.black.opacity(0.36)),
-            in: .rect(cornerRadius: 24)
-        )
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 24, style: .continuous)
                 .stroke(.white.opacity(0.14), lineWidth: 1)
@@ -1073,7 +1052,7 @@ private struct SavedRecordingThumbnail: View {
         ZStack {
             Circle()
                 .fill(.black.opacity(0.18))
-                .glassEffect(.regular.tint(.white.opacity(0.08)).interactive(), in: .circle)
+                .background(.ultraThinMaterial, in: Circle())
 
             Image(uiImage: image)
                 .resizable()
@@ -1117,7 +1096,7 @@ private struct RecordSideControlSurface<Content: View>: View {
             content
         }
         .frame(width: 58, height: 58)
-        .glassEffect(.regular.tint(.white.opacity(0.08)).interactive(), in: .circle)
+        .background(.ultraThinMaterial, in: Circle())
         .overlay {
             Circle()
                 .stroke(.white.opacity(0.5), lineWidth: 1)

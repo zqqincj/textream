@@ -156,11 +156,11 @@ struct SettingsView: View {
                     .accessibilityElement(children: .combine)
 
                     AboutLink(
-                        title: "Textream for Mac",
-                        subtitle: "Available on the Mac App Store",
+                        title: "Textream Mac 版",
+                        subtitle: "可在 Mac App Store 下载",
                         systemImage: "macbook",
                         destination: TextreamAppInfo.macAppStoreURL,
-                        accessibilityHint: "Opens the Textream for Mac App Store page"
+                        accessibilityHint: "打开 Textream Mac 版 App Store 页面"
                     )
 
                     AboutLink(
@@ -170,13 +170,13 @@ struct SettingsView: View {
                     )
 
                     AboutLink(
-                        title: "Privacy",
+                        title: "隐私政策",
                         systemImage: "hand.raised.fill",
                         destination: URL(string: "https://textream.net/privacy.html")!
                     )
 
                     AboutLink(
-                        title: "Support",
+                        title: "帮助与支持",
                         systemImage: "questionmark.circle.fill",
                         destination: URL(string: "https://textream.net/support.html")!
                     )
@@ -305,7 +305,7 @@ private struct AboutLink: View {
         subtitle: String? = nil,
         systemImage: String,
         destination: URL,
-        accessibilityHint: String = "Opens in your browser"
+        accessibilityHint: String = "在浏览器中打开"
     ) {
         self.title = title
         self.subtitle = subtitle

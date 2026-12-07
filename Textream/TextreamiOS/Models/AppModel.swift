@@ -122,10 +122,10 @@ final class AppModel {
     }
 
     private static let sampleScript = """
-    Welcome to Textream for iPhone. [smile]
+    欢迎使用 Textream 提词器。[微笑]
 
-    Read naturally and Textream follows every word you say. Switch to Classic for steady auto-scrolling, or Voice-Activated to move only while you speak.
+    自然地表达，Textream 就会跟随你的语音逐字滚动。你也可以选择匀速滚动，或开启语音触发模式，让文字只在你说话时移动。
 
-    In Record mode, your camera stays full screen while this script floats above it. Tap the red record button when you are ready. [pause]
+    录制模式下，摄像头画面会全屏显示，提词文字会叠加在画面上。准备好后，点击红色录制按钮即可开始。[停顿]
     """
 }

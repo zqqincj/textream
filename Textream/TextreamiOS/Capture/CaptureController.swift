@@ -319,7 +319,7 @@ final class CaptureController: NSObject, AVCaptureAudioDataOutputSampleBufferDel
         do {
             url = try Self.makePendingRecordingURL()
         } catch {
-            errorMessage = CaptureIssue.recordingUnavailable.localizedDescription + " \(error.localizedDescription)"
+            errorMessage = String(format: NSLocalizedString("%@ %@", comment: ""), CaptureIssue.recordingUnavailable.localizedDescription, error.localizedDescription)
             return false
         }
         errorMessage = nil
@@ -391,7 +391,7 @@ final class CaptureController: NSObject, AVCaptureAudioDataOutputSampleBufferDel
             self.failedRecordingURL = nil
             errorMessage = nil
         } catch {
-            errorMessage = "The pending recording could not be deleted: \(error.localizedDescription)"
+            errorMessage = String(format: NSLocalizedString("The pending recording could not be deleted: %@", comment: ""), error.localizedDescription)
         }
     }
 
@@ -749,7 +749,7 @@ final class CaptureController: NSObject, AVCaptureAudioDataOutputSampleBufferDel
             let duration = await Self.videoDuration(at: url)
             let assetIdentifier = try await Self.saveVideoToPhotos(url)
             failedRecordingURL = nil
-            lastSavedMessage = "Saved to Photos"
+            lastSavedMessage = NSLocalizedString("Saved to Photos", comment: "")
             savedRecordingsStore.remember(assetIdentifier: assetIdentifier)
             lastSavedRecording = SavedRecording(
                 assetIdentifier: assetIdentifier,
@@ -760,7 +760,7 @@ final class CaptureController: NSObject, AVCaptureAudioDataOutputSampleBufferDel
             try? FileManager.default.removeItem(at: url)
         } catch {
             failedRecordingURL = url
-            errorMessage = "\(error.localizedDescription) The recording is kept so you can retry."
+            errorMessage = String(format: NSLocalizedString("%@ The recording is kept so you can retry.", comment: ""), error.localizedDescription)
         }
         recordingState = .idle
         endBackgroundTask()

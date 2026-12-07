@@ -19,14 +19,17 @@ struct PromptSessionView: View {
     @State private var showsSessionControls = true
     @State private var isOuterDisplayAvailable = false
     @AppStorage("ios.showsScriptOnOuterDisplay") private var showsScriptOnOuterDisplay = true
+    private let startsInPictureInPicture: Bool
     private let onScrollSpeedChanged: (Double) -> Void
     private let onDisplaySettingsChanged: (PromptDisplaySettings) -> Void
 
     init(
         configuration: PromptSessionConfiguration,
+        startsInPictureInPicture: Bool = false,
         onScrollSpeedChanged: @escaping (Double) -> Void = { _ in },
         onDisplaySettingsChanged: @escaping (PromptDisplaySettings) -> Void = { _ in }
     ) {
+        self.startsInPictureInPicture = startsInPictureInPicture
         self.onScrollSpeedChanged = onScrollSpeedChanged
         self.onDisplaySettingsChanged = onDisplaySettingsChanged
         _controller = State(initialValue: PromptSessionController(configuration: configuration))
@@ -50,6 +53,11 @@ struct PromptSessionView: View {
             )
             ZStack {
                 ZStack {
+                    PiPSampleBufferHost(controller: controller.pipController)
+                        .frame(width: 320, height: 180)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+
                     stageBackground
                         .accessibilityHidden(isShowingMirrorSettings)
 
@@ -216,7 +224,12 @@ struct PromptSessionView: View {
                         closeButton
                         Spacer(minLength: 0)
                         if controller.configuration.sessionMode == .read {
-                            mirrorSettingsButton(isMirrorActive: isMirrorActive)
+                            HStack(spacing: 8) {
+                                if PiPTeleprompterController.isSupported {
+                                    pictureInPictureButton
+                                }
+                                mirrorSettingsButton(isMirrorActive: isMirrorActive)
+                            }
                         } else if isOuterDisplayAvailable {
                             outerDisplayButton
                         }
@@ -280,12 +293,33 @@ struct PromptSessionView: View {
             isPromptSessionVisible = true
             updateIdleTimer(for: scenePhase)
         }
-        .task { await controller.prepare() }
+        .task {
+            await controller.prepare()
+            guard startsInPictureInPicture else { return }
+            // Let SwiftUI attach the sample-buffer host to its window before
+            // starting PiP. The user's confirmation on the home screen is the
+            // explicit action that requested this floating session.
+            await Task.yield()
+            controller.togglePictureInPicture()
+        }
         .onChange(of: scenePhase) { _, phase in
             updateIdleTimer(for: phase)
             if phase != .active {
                 finishScrollSpeedAdjustment()
-                controller.handleSceneBecameInactive()
+                Task {
+                    await controller.handleSceneBecameInactive(
+                        keepRunningInPictureInPicture:
+                            controller.pipController.isPictureInPictureActive
+                            || controller.pipController.isStarting
+                    )
+                }
+            } else {
+                Task { await controller.handleSceneBecameActive() }
+            }
+        }
+        .onChange(of: controller.pipController.isPictureInPictureActive) { _, isActive in
+            if !isActive && scenePhase == .active {
+                Task { await controller.handleSceneBecameActive() }
             }
         }
         .onDisappear {
@@ -383,6 +417,40 @@ struct PromptSessionView: View {
         .accessibilityLabel("Close")
         .accessibilityIdentifier("closeSessionButton")
         .accessibilityHidden(isShowingMirrorSettings)
+    }
+
+    /// Kept in the top-right action row, beside mirror settings.
+    /// The visible Chinese label makes the floating-window entry point easy to discover.
+    private var pictureInPictureButton: some View {
+        let isActive = controller.pipController.isPictureInPictureActive
+        let title = TextreamStrings.string(
+            isActive ? "Stop floating prompt" : "Start floating prompt",
+            comment: ""
+        )
+
+        return Button {
+            controller.togglePictureInPicture()
+        } label: {
+            HStack(spacing: 7) {
+                Image(systemName: isActive ? "pip.exit" : "pip.enter")
+                    .font(.system(size: 14, weight: .semibold))
+                Text(title)
+                    .font(.system(size: 13, weight: .semibold))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 12)
+            .frame(height: 40)
+            .background(.ultraThinMaterial, in: Capsule())
+            .overlay {
+                Capsule()
+                    .strokeBorder(.white.opacity(0.22), lineWidth: 1)
+            }
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityIdentifier("pictureInPictureButton")
     }
 
     private func mirrorSettingsButton(isMirrorActive: Bool) -> some View {

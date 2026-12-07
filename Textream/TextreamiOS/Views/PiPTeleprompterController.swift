@@ -1,0 +1,470 @@
+@preconcurrency import AVFoundation
+@preconcurrency import AVKit
+import CoreGraphics
+import CoreMedia
+import CoreVideo
+import Observation
+import UIKit
+import SwiftUI
+
+@MainActor
+@Observable
+final class PiPTeleprompterController: NSObject,
+    @preconcurrency AVPictureInPictureControllerDelegate,
+    @preconcurrency AVPictureInPictureSampleBufferPlaybackDelegate
+{
+    static var isSupported: Bool {
+        AVPictureInPictureController.isPictureInPictureSupported()
+    }
+
+    private(set) var isPictureInPictureActive = false
+    private(set) var isStarting = false
+    private(set) var errorMessage: String?
+
+    var onPlaybackChanged: ((Bool) -> Void)?
+    var onSkipInterval: ((TimeInterval) -> Void)?
+
+    private let displaySize = CGSize(width: 720, height: 405)
+    private let frameRate: Int32 = 15
+    private let sampleBufferLayer = AVSampleBufferDisplayLayer()
+    private let renderer = PiPTeleprompterRenderer()
+    private var pipController: AVPictureInPictureController?
+    private weak var hostView: UIView?
+    private var displayLink: CADisplayLink?
+    private var timebase: CMTimebase?
+    private var formatDescription: CMVideoFormatDescription?
+    private var frameIndex: Int64 = 0
+    private var isPlaying = true
+    private var shouldStartPictureInPictureAfterFirstFrame = false
+    private var pictureInPictureStartRequestedAt: CFTimeInterval?
+
+    override init() {
+        super.init()
+        sampleBufferLayer.videoGravity = .resizeAspect
+        sampleBufferLayer.backgroundColor = UIColor.black.cgColor
+        configureTimebase()
+
+        guard Self.isSupported else { return }
+        let source = AVPictureInPictureController.ContentSource(
+            sampleBufferDisplayLayer: sampleBufferLayer,
+            playbackDelegate: self
+        )
+        let controller = AVPictureInPictureController(contentSource: source)
+        controller.delegate = self
+        controller.canStartPictureInPictureAutomaticallyFromInline = false
+        pipController = controller
+    }
+
+    func attach(to view: UIView) {
+        hostView = view
+        view.backgroundColor = .clear
+        view.isUserInteractionEnabled = false
+        if sampleBufferLayer.superlayer !== view.layer {
+            sampleBufferLayer.removeFromSuperlayer()
+            view.layer.addSublayer(sampleBufferLayer)
+        }
+        sampleBufferLayer.frame = view.bounds
+        sampleBufferLayer.contentsScale = UIScreen.main.scale
+    }
+
+    func update(
+        script: String,
+        characterOffset: Int,
+        fontSize: CGFloat,
+        textColor: UIColor
+    ) {
+        renderer.update(
+            script: script,
+            characterOffset: characterOffset,
+            fontSize: fontSize,
+            textColor: textColor
+        )
+    }
+
+    func start() {
+        guard Self.isSupported, pipController != nil,
+              let hostView, hostView.window != nil,
+              hostView.bounds.width > 0, hostView.bounds.height > 0 else {
+            errorMessage = "悬浮提词显示层尚未准备好，请稍候再试。"
+            return
+        }
+        guard !isPictureInPictureActive, !isStarting else { return }
+
+        errorMessage = nil
+        isStarting = true
+        shouldStartPictureInPictureAfterFirstFrame = true
+        pictureInPictureStartRequestedAt = CACurrentMediaTime()
+        frameIndex = 0
+        sampleBufferLayer.flush()
+        formatDescription = nil
+        // Frame timestamps restart at zero for each PiP session. Recreate the
+        // timebase at the same point so the first frames are not treated as
+        // already expired after the controller has been alive for a while.
+        configureTimebase()
+        startDisplayLink()
+        renderFrame()
+    }
+
+    func setPlaybackState(isPlaying: Bool) {
+        self.isPlaying = isPlaying
+        pipController?.invalidatePlaybackState()
+    }
+
+    func stop() {
+        if pipController?.isPictureInPictureActive == true {
+            pipController?.stopPictureInPicture()
+        } else {
+            isStarting = false
+            shouldStartPictureInPictureAfterFirstFrame = false
+            stopDisplayLink()
+        }
+    }
+
+    private func configureTimebase() {
+        var createdTimebase: CMTimebase?
+        let status = CMTimebaseCreateWithSourceClock(
+            allocator: kCFAllocatorDefault,
+            sourceClock: CMClockGetHostTimeClock(),
+            timebaseOut: &createdTimebase
+        )
+        guard status == noErr, let createdTimebase else { return }
+        CMTimebaseSetTime(createdTimebase, time: .zero)
+        CMTimebaseSetRate(createdTimebase, rate: 1.0)
+        timebase = createdTimebase
+        sampleBufferLayer.controlTimebase = createdTimebase
+    }
+
+    private func startDisplayLink() {
+        stopDisplayLink()
+        let link = CADisplayLink(target: self, selector: #selector(displayLinkDidFire(_:)))
+        link.preferredFrameRateRange = CAFrameRateRange(
+            minimum: 10,
+            maximum: 20,
+            preferred: 15
+        )
+        link.add(to: .main, forMode: .common)
+        displayLink = link
+    }
+
+    private func stopDisplayLink() {
+        displayLink?.invalidate()
+        displayLink = nil
+    }
+
+    @objc private func displayLinkDidFire(_ link: CADisplayLink) {
+        renderFrame()
+    }
+
+    private func renderFrame() {
+        guard sampleBufferLayer.isReadyForMoreMediaData,
+              let pixelBuffer = renderer.makePixelBuffer(
+                width: Int(displaySize.width),
+                height: Int(displaySize.height)
+              ) else { return }
+
+        if formatDescription == nil {
+            var description: CMVideoFormatDescription?
+            let status = CMVideoFormatDescriptionCreateForImageBuffer(
+                allocator: kCFAllocatorDefault,
+                imageBuffer: pixelBuffer,
+                formatDescriptionOut: &description
+            )
+            guard status == noErr, let description else { return }
+            formatDescription = description
+        }
+
+        guard let formatDescription else { return }
+        var timing = CMSampleTimingInfo(
+            duration: CMTime(value: 1, timescale: frameRate),
+            presentationTimeStamp: CMTime(value: frameIndex, timescale: frameRate),
+            decodeTimeStamp: .invalid
+        )
+        var sampleBuffer: CMSampleBuffer?
+        let status = CMSampleBufferCreateReadyWithImageBuffer(
+            allocator: kCFAllocatorDefault,
+            imageBuffer: pixelBuffer,
+            formatDescription: formatDescription,
+            sampleTiming: &timing,
+            sampleBufferOut: &sampleBuffer
+        )
+        guard status == noErr, let sampleBuffer else { return }
+        sampleBufferLayer.enqueue(sampleBuffer)
+        frameIndex += 1
+
+        // Keep rendering until AVKit reports that PiP can start. The system
+        // may need a short moment to register the sample-buffer source after
+        // the first frame has entered the display layer.
+        guard shouldStartPictureInPictureAfterFirstFrame else { return }
+
+        let elapsed = CACurrentMediaTime() - (pictureInPictureStartRequestedAt ?? CACurrentMediaTime())
+        guard sampleBufferLayer.status == .rendering else {
+            if elapsed > 3 {
+                failPictureInPictureStart(reason: "首帧尚未进入显示状态")
+            }
+            return
+        }
+
+        guard let pipController else {
+            failPictureInPictureStart(reason: "系统画中画控制器未创建")
+            return
+        }
+
+        guard pipController.isPictureInPicturePossible else {
+            if elapsed > 3 {
+                let bounds = hostView?.bounds ?? .zero
+                let attached = hostView?.window != nil
+                let layerStatus = String(describing: sampleBufferLayer.status)
+                failPictureInPictureStart(
+                    reason: "系统暂不允许启动；窗口挂载：\(attached)，显示区域：\(Int(bounds.width))×\(Int(bounds.height))，图层状态：\(layerStatus)"
+                )
+            }
+            return
+        }
+
+        shouldStartPictureInPictureAfterFirstFrame = false
+        pictureInPictureStartRequestedAt = nil
+        pipController.startPictureInPicture()
+    }
+
+    private func failPictureInPictureStart(reason: String) {
+        shouldStartPictureInPictureAfterFirstFrame = false
+        pictureInPictureStartRequestedAt = nil
+        isStarting = false
+        errorMessage = "悬浮提词启动失败：\(reason)"
+        stopDisplayLink()
+    }
+
+    func pictureInPictureController(
+        _ pictureInPictureController: AVPictureInPictureController,
+        setPlaying playing: Bool
+    ) {
+        isPlaying = playing
+        onPlaybackChanged?(playing)
+    }
+
+    func pictureInPictureControllerTimeRangeForPlayback(
+        _ pictureInPictureController: AVPictureInPictureController
+    ) -> CMTimeRange {
+        CMTimeRange(start: .zero, duration: CMTime(seconds: 3600, preferredTimescale: 600))
+    }
+
+    func pictureInPictureControllerIsPlaybackPaused(
+        _ pictureInPictureController: AVPictureInPictureController
+    ) -> Bool {
+        !isPlaying
+    }
+
+    func pictureInPictureController(
+        _ pictureInPictureController: AVPictureInPictureController,
+        skipByInterval skipInterval: CMTime,
+        completion completionHandler: @escaping () -> Void
+    ) {
+        onSkipInterval?(CMTimeGetSeconds(skipInterval))
+        completionHandler()
+    }
+
+    func pictureInPictureController(
+        _ pictureInPictureController: AVPictureInPictureController,
+        didTransitionToRenderSize newRenderSize: CMVideoDimensions
+    ) {
+        // The PiP system may resize its window independently of the source layer.
+        // The source keeps a stable 16:9 frame and lets AVKit scale it.
+    }
+
+    func pictureInPictureControllerShouldProhibitBackgroundAudioPlayback(
+        _ pictureInPictureController: AVPictureInPictureController
+    ) -> Bool {
+        false
+    }
+
+    func pictureInPictureControllerDidStartPictureInPicture(
+        _ pictureInPictureController: AVPictureInPictureController
+    ) {
+        isStarting = false
+        shouldStartPictureInPictureAfterFirstFrame = false
+        isPictureInPictureActive = true
+    }
+
+    func pictureInPictureControllerDidStopPictureInPicture(
+        _ pictureInPictureController: AVPictureInPictureController
+    ) {
+        isStarting = false
+        shouldStartPictureInPictureAfterFirstFrame = false
+        isPictureInPictureActive = false
+        stopDisplayLink()
+    }
+
+    func pictureInPictureController(
+        _ pictureInPictureController: AVPictureInPictureController,
+        failedToStartPictureInPictureWithError error: Error
+    ) {
+        isStarting = false
+        shouldStartPictureInPictureAfterFirstFrame = false
+        pictureInPictureStartRequestedAt = nil
+        isPictureInPictureActive = false
+        errorMessage = error.localizedDescription
+        stopDisplayLink()
+    }
+}
+
+@MainActor
+private final class PiPTeleprompterRenderer {
+    private var script = ""
+    private var characterOffset = 0
+    private var fontSize: CGFloat = 34
+    private var textColor: UIColor = .white
+    private var measuredTextHeight: CGFloat = 0
+    private var cachedWidth: Int = 0
+    private var pixelBufferPool: CVPixelBufferPool?
+    private var pixelBufferPoolSize = CGSize.zero
+
+    func update(
+        script: String,
+        characterOffset: Int,
+        fontSize: CGFloat,
+        textColor: UIColor
+    ) {
+        let layoutChanged = self.script != script
+            || self.fontSize != fontSize
+            || self.textColor != textColor
+        self.script = script
+        self.characterOffset = max(0, min(characterOffset, script.count))
+        self.fontSize = fontSize
+        self.textColor = textColor
+        if layoutChanged { cachedWidth = 0 }
+    }
+
+    func makePixelBuffer(width: Int, height: Int) -> CVPixelBuffer? {
+        if pixelBufferPool == nil
+            || pixelBufferPoolSize.width != CGFloat(width)
+            || pixelBufferPoolSize.height != CGFloat(height) {
+            let attributes: [String: Any] = [
+                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+                kCVPixelBufferWidthKey as String: width,
+                kCVPixelBufferHeightKey as String: height,
+                kCVPixelBufferCGImageCompatibilityKey as String: true,
+                kCVPixelBufferCGBitmapContextCompatibilityKey as String: true
+            ]
+            var pool: CVPixelBufferPool?
+            guard CVPixelBufferPoolCreate(
+                kCFAllocatorDefault,
+                nil,
+                attributes as CFDictionary,
+                &pool
+            ) == kCVReturnSuccess, let pool else { return nil }
+            pixelBufferPool = pool
+            pixelBufferPoolSize = CGSize(width: width, height: height)
+        }
+
+        guard let pool = pixelBufferPool else { return nil }
+        var pixelBuffer: CVPixelBuffer?
+        guard CVPixelBufferPoolCreatePixelBuffer(
+            kCFAllocatorDefault,
+            pool,
+            &pixelBuffer
+        ) == kCVReturnSuccess, let pixelBuffer else { return nil }
+
+        draw(into: pixelBuffer, width: width, height: height)
+        return pixelBuffer
+    }
+
+    private func draw(into buffer: CVPixelBuffer, width: Int, height: Int) {
+        guard CVPixelBufferLockBaseAddress(buffer, []) == kCVReturnSuccess else { return }
+        defer { CVPixelBufferUnlockBaseAddress(buffer, []) }
+
+        guard let context = CGContext(
+            data: CVPixelBufferGetBaseAddress(buffer),
+            width: width,
+            height: height,
+            bitsPerComponent: 8,
+            bytesPerRow: CVPixelBufferGetBytesPerRow(buffer),
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGBitmapInfo.byteOrder32Little.rawValue
+                | CGImageAlphaInfo.premultipliedFirst.rawValue
+        ) else { return }
+
+        let canvas = CGRect(x: 0, y: 0, width: width, height: height)
+        context.setFillColor(UIColor(red: 0.025, green: 0.035, blue: 0.06, alpha: 1).cgColor)
+        context.fill(canvas)
+
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.alignment = .center
+        paragraph.lineSpacing = fontSize * 0.28
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: UIFont.systemFont(ofSize: fontSize, weight: .semibold),
+            .foregroundColor: textColor,
+            .paragraphStyle: paragraph
+        ]
+        let visibleText = script.isEmpty ? "Textream" : script
+        let attributed = NSMutableAttributedString(string: visibleText, attributes: attributes)
+        let widthForText = CGFloat(width) - 64
+
+        if cachedWidth != width || measuredTextHeight == 0 {
+            measuredTextHeight = attributed.boundingRect(
+                with: CGSize(width: widthForText, height: 1_000_000),
+                options: [.usesLineFragmentOrigin, .usesFontLeading],
+                context: nil
+            ).height
+            cachedWidth = width
+        }
+
+        if characterOffset > 0, !script.isEmpty {
+            let readLength = min(characterOffset, attributed.length)
+            if readLength > 0 {
+                attributed.addAttribute(
+                    .foregroundColor,
+                    value: textColor.withAlphaComponent(0.42),
+                    range: NSRange(location: 0, length: readLength)
+                )
+            }
+        }
+
+        let progress = script.isEmpty ? 0 : CGFloat(characterOffset) / CGFloat(max(1, script.count))
+        let maxOffset = max(0, measuredTextHeight - CGFloat(height) * 0.72)
+        let scrollOffset = maxOffset * min(1, max(0, progress))
+        context.saveGState()
+        context.translateBy(x: 0, y: CGFloat(height))
+        context.scaleBy(x: 1, y: -1)
+        UIGraphicsPushContext(context)
+        attributed.draw(
+            with: CGRect(
+                x: 32,
+                y: CGFloat(height) * 0.16 - scrollOffset,
+                width: widthForText,
+                height: max(measuredTextHeight + CGFloat(height), CGFloat(height) * 2)
+            ),
+            options: [.usesLineFragmentOrigin, .usesFontLeading],
+            context: nil
+        )
+        UIGraphicsPopContext()
+        context.restoreGState()
+    }
+}
+
+private final class PiPSampleBufferHostView: UIView {
+    var onLayout: ((UIView) -> Void)?
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        onLayout?(self)
+    }
+}
+
+struct PiPSampleBufferHost: UIViewRepresentable {
+    let controller: PiPTeleprompterController
+
+    func makeUIView(context: Context) -> UIView {
+        let view = PiPSampleBufferHostView(frame: .zero)
+        view.backgroundColor = .clear
+        view.isUserInteractionEnabled = false
+        view.onLayout = { [weak controller] host in
+            controller?.attach(to: host)
+        }
+        controller.attach(to: view)
+        return view
+    }
+
+    func updateUIView(_ view: UIView, context: Context) {
+        controller.attach(to: view)
+    }
+}

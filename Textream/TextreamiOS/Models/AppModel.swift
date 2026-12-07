@@ -44,6 +44,7 @@ final class AppModel {
     var speechLocaleIdentifier: String { didSet { defaults.set(speechLocaleIdentifier, forKey: Key.speechLocale) } }
     var isShowingSession = false
     var isShowingSettings = false
+    var shouldStartFloatingPrompt = false
 
     /// Empty string means Automatic (external microphone first).
     var microphoneUID: String {
@@ -98,6 +99,15 @@ final class AppModel {
 
     func startSession() {
         guard canStart else { return }
+        shouldStartFloatingPrompt = false
+        isShowingSession = true
+    }
+
+    func startFloatingSession() {
+        guard canStart else { return }
+        sessionMode = .read
+        cameraEnabled = false
+        shouldStartFloatingPrompt = true
         isShowingSession = true
     }
 

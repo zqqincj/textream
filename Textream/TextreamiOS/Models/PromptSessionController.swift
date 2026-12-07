@@ -44,6 +44,7 @@ final class PromptSessionController {
     let prompt: PromptScript
     let speechFollower: SpeechFollower
     let captureController: CaptureController
+    let pipController: PiPTeleprompterController
 
     private(set) var isPrepared = false
     private(set) var isPromptRunning = false
@@ -59,6 +60,7 @@ final class PromptSessionController {
     @ObservationIgnored private var lastTickTime: TimeInterval?
     @ObservationIgnored private var wasRunningBeforeManualScroll = false
     @ObservationIgnored private var scrollSpeedAtGestureStart: Double
+    @ObservationIgnored private var restoreCameraAfterBackground = false
 
     init(configuration: PromptSessionConfiguration) {
         self.configuration = configuration
@@ -72,7 +74,14 @@ final class PromptSessionController {
         scrollSpeedAtGestureStart = initialScrollSpeed
         speechFollower = SpeechFollower()
         captureController = CaptureController()
+        pipController = PiPTeleprompterController()
         captureController.connectSpeechFollower(speechFollower)
+        pipController.onPlaybackChanged = { [weak self] isPlaying in
+            self?.setPromptRunning(isPlaying)
+        }
+        pipController.onSkipInterval = { [weak self] interval in
+            self?.skipPrompt(by: interval)
+        }
     }
 
     var effectiveCharacterCount: Int {
@@ -127,7 +136,7 @@ final class PromptSessionController {
     }
 
     var errorMessage: String? {
-        captureController.errorMessage ?? speechFollower.errorMessage
+        pipController.errorMessage ?? captureController.errorMessage ?? speechFollower.errorMessage
     }
 
     var statusText: String {
@@ -198,6 +207,66 @@ final class PromptSessionController {
         isPromptRunning ? pausePrompt() : startPrompt()
     }
 
+    func togglePictureInPicture() {
+        guard configuration.sessionMode == .read else { return }
+        if pipController.isPictureInPictureActive || pipController.isStarting {
+            pipController.stop()
+            return
+        }
+        pipController.update(
+            script: prompt.text,
+            characterOffset: effectiveCharacterCount,
+            fontSize: configuration.fontSize.pointSize,
+            textColor: configuration.textColor.uiColor
+        )
+        pipController.setPlaybackState(isPlaying: isPromptRunning)
+        pipController.start()
+    }
+
+    func setPromptRunning(_ shouldRun: Bool) {
+        guard shouldRun != isPromptRunning else { return }
+        if shouldRun {
+            startPrompt()
+        } else {
+            pausePrompt()
+        }
+    }
+
+    func skipPrompt(by interval: TimeInterval) {
+        switch configuration.followMode {
+        case .wordTracking:
+            let scalars = prompt.text.unicodeScalars
+            let hanCount = scalars.filter {
+                (0x3400...0x4DBF).contains($0.value)
+                    || (0x4E00...0x9FFF).contains($0.value)
+                    || (0xF900...0xFAFF).contains($0.value)
+                    || (0x20000...0x2FA1F).contains($0.value)
+            }.count
+            let isChineseScript = !scalars.isEmpty
+                && Double(hanCount) / Double(scalars.count) > 0.15
+            let charactersPerSecond = isChineseScript ? 5.0 : 14.0
+            let target = speechFollower.recognizedCharacterCount
+                + Int((interval * charactersPerSecond).rounded())
+            jump(to: target)
+
+        case .classic, .voiceActivated:
+            let target = min(
+                Double(prompt.words.count),
+                max(0, timerWordProgress + interval * scrollSpeed)
+            )
+            jump(to: prompt.characterOffset(forWordProgress: target))
+        }
+    }
+
+    func updatePictureInPictureProgress() {
+        pipController.update(
+            script: prompt.text,
+            characterOffset: effectiveCharacterCount,
+            fontSize: configuration.fontSize.pointSize,
+            textColor: configuration.textColor.uiColor
+        )
+    }
+
     func toggleRecording() async {
         guard configuration.sessionMode == .record else { return }
         if captureController.isRecording {
@@ -252,6 +321,7 @@ final class PromptSessionController {
 
     func jump(to characterOffset: Int) {
         finishManualScroll(at: characterOffset)
+        updatePictureInPictureProgress()
     }
 
     func beginScrollSpeedAdjustment() {
@@ -281,10 +351,36 @@ final class PromptSessionController {
         isAdjustingScrollSpeed = false
     }
 
-    func handleSceneBecameInactive() {
+    func handleSceneBecameInactive(keepRunningInPictureInPicture: Bool) async {
         if captureController.isRecording { captureController.stopRecording() }
         finishScrollSpeedAdjustment()
-        pausePrompt()
+
+        guard keepRunningInPictureInPicture else {
+            pausePrompt()
+            return
+        }
+
+        // iOS does not allow an active camera capture session to continue as a
+        // background camera. Keep the microphone path alive for voice-follow.
+        if showsCamera {
+            restoreCameraAfterBackground = true
+            _ = await captureController.prepare(
+                cameraEnabled: false,
+                audioEnabled: configuration.requiresAudioCapture,
+                audioAnalysisEnabled: configuration.audioAnalysisEnabled
+            )
+        }
+    }
+
+    func handleSceneBecameActive() async {
+        guard restoreCameraAfterBackground,
+              !pipController.isPictureInPictureActive else { return }
+        restoreCameraAfterBackground = false
+        _ = await captureController.prepare(
+            cameraEnabled: showsCamera,
+            audioEnabled: configuration.requiresAudioCapture,
+            audioAnalysisEnabled: configuration.audioAnalysisEnabled
+        )
     }
 
     func finish() async {
@@ -297,6 +393,7 @@ final class PromptSessionController {
     }
 
     func shutdown() {
+        pipController.stop()
         progressTimer?.invalidate()
         progressTimer = nil
         speechFollower.stop()
@@ -308,6 +405,7 @@ final class PromptSessionController {
     private func startPrompt() {
         guard canStartPrompt, !isFinished else { return }
         isPromptRunning = true
+        pipController.setPlaybackState(isPlaying: true)
         lastTickTime = ProcessInfo.processInfo.systemUptime
         switch configuration.followMode {
         case .classic:
@@ -323,6 +421,7 @@ final class PromptSessionController {
 
     private func pausePrompt() {
         isPromptRunning = false
+        pipController.setPlaybackState(isPlaying: false)
         lastTickTime = nil
         if configuration.followMode != .classic { speechFollower.pause() }
     }
@@ -361,6 +460,7 @@ final class PromptSessionController {
         case .wordTracking:
             break
         }
+        updatePictureInPictureProgress()
     }
 
     static func durationString(_ duration: TimeInterval) -> String {

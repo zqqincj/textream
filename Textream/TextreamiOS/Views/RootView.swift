@@ -6,6 +6,7 @@ struct RootView: View {
     @State private var floatingActionOverlayHeight = RootFloatingActionLayout.fallbackOverlayHeight
     @State private var isShowingExpandedScriptEditor = false
     @State private var isInlineScriptEditorFocused = false
+    @State private var isConfirmingFloatingPrompt = false
     @State private var languageSuggestions = SpeechLanguageSuggestionCoordinator()
     @State private var foldLayout: PromptFoldLayout?
 
@@ -83,9 +84,13 @@ struct RootView: View {
                 languageSuggestions: languageSuggestions
             )
         }
-        .fullScreenCover(isPresented: $model.isShowingSession) {
+        .fullScreenCover(
+            isPresented: $model.isShowingSession,
+            onDismiss: { model.shouldStartFloatingPrompt = false }
+        ) {
             PromptSessionView(
                 configuration: model.configuration(),
+                startsInPictureInPicture: model.shouldStartFloatingPrompt,
                 onScrollSpeedChanged: { speed in
                     model.scrollSpeed = speed
                 },
@@ -96,6 +101,20 @@ struct RootView: View {
                     model.fontSize = settings.fontSize
                 }
             )
+        }
+        .alert(
+            TextreamStrings.string("Start floating prompt?", comment: ""),
+            isPresented: $isConfirmingFloatingPrompt
+        ) {
+            Button(TextreamStrings.string("Cancel", comment: ""), role: .cancel) {}
+            Button(TextreamStrings.string("Confirm", comment: "")) {
+                model.startFloatingSession()
+            }
+        } message: {
+            Text(TextreamStrings.string(
+                "Textream will open the teleprompter and start Picture in Picture automatically.",
+                comment: ""
+            ))
         }
         .onChange(of: model.sessionMode) { _, mode in
             if mode == .record { model.cameraEnabled = true }
@@ -399,11 +418,30 @@ struct RootView: View {
     }
 
     private func floatingStartAction(horizontalPadding: CGFloat, bottomPadding: CGFloat) -> some View {
-        startSessionButton
-            .padding(.horizontal, horizontalPadding)
-            .padding(.bottom, bottomPadding)
-            .frame(maxWidth: .infinity)
-            
+        VStack(spacing: 10) {
+            floatingPromptButton
+            startSessionButton
+        }
+        .padding(.horizontal, horizontalPadding)
+        .padding(.bottom, bottomPadding)
+        .frame(maxWidth: .infinity)
+    }
+
+    private var floatingPromptButton: some View {
+        Button {
+            isConfirmingFloatingPrompt = true
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "pip.enter")
+                Text(TextreamStrings.string("Prepare floating prompt", comment: ""))
+            }
+            .font(.headline)
+            .frame(maxWidth: .infinity, minHeight: RootFloatingActionLayout.buttonMinimumHeight)
+        }
+        .buttonStyle(.borderedProminent)
+        .tint(.green)
+        .disabled(!model.canStart)
+        .accessibilityIdentifier("startFloatingPromptButton")
     }
 
     private var startSessionButton: some View {
@@ -464,7 +502,7 @@ enum RootFloatingActionLayout {
     static let clearanceGap: CGFloat = 12
     static let portraitBottomPadding: CGFloat = 12
     static let landscapeBottomPadding: CGFloat = 18
-    static let fallbackOverlayHeight: CGFloat = buttonMinimumHeight + landscapeBottomPadding
+    static let fallbackOverlayHeight: CGFloat = buttonMinimumHeight * 2 + 10 + landscapeBottomPadding
 
     static func contentBottomClearance(measuredOverlayHeight: CGFloat) -> CGFloat {
         max(measuredOverlayHeight, fallbackOverlayHeight) + clearanceGap

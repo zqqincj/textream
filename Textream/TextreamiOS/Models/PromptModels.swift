@@ -10,8 +10,8 @@ enum SessionMode: String, CaseIterable, Identifiable, Codable {
 
     var label: String {
         switch self {
-        case .read: NSLocalizedString("Read", comment: "")
-        case .record: NSLocalizedString("Record", comment: "")
+        case .read: TextreamStrings.string("Read", comment: "")
+        case .record: TextreamStrings.string("Record", comment: "")
         }
     }
 
@@ -32,25 +32,25 @@ enum FollowMode: String, CaseIterable, Identifiable, Codable {
 
     var label: String {
         switch self {
-        case .wordTracking: NSLocalizedString("Word Tracking", comment: "")
-        case .classic: NSLocalizedString("Classic", comment: "")
-        case .voiceActivated: NSLocalizedString("Voice-Activated", comment: "")
+        case .wordTracking: TextreamStrings.string("Word Tracking", comment: "")
+        case .classic: TextreamStrings.string("Classic", comment: "")
+        case .voiceActivated: TextreamStrings.string("Voice-Activated", comment: "")
         }
     }
 
     var shortLabel: String {
         switch self {
-        case .wordTracking: NSLocalizedString("Follow", comment: "")
-        case .classic: NSLocalizedString("Auto", comment: "")
-        case .voiceActivated: NSLocalizedString("Voice", comment: "")
+        case .wordTracking: TextreamStrings.string("Follow", comment: "")
+        case .classic: TextreamStrings.string("Auto", comment: "")
+        case .voiceActivated: TextreamStrings.string("Voice", comment: "")
         }
     }
 
     var description: String {
         switch self {
-        case .wordTracking: NSLocalizedString("Follows and highlights the words you say.", comment: "")
-        case .classic: NSLocalizedString("Scrolls at a constant speed without the microphone.", comment: "")
-        case .voiceActivated: NSLocalizedString("Scrolls while you speak and pauses in silence.", comment: "")
+        case .wordTracking: TextreamStrings.string("Follows and highlights the words you say.", comment: "")
+        case .classic: TextreamStrings.string("Scrolls at a constant speed without the microphone.", comment: "")
+        case .voiceActivated: TextreamStrings.string("Scrolls while you speak and pauses in silence.", comment: "")
         }
     }
 
@@ -73,15 +73,15 @@ enum PromptReadingPosition: String, CaseIterable, Identifiable, Codable {
 
     var label: String {
         switch self {
-        case .nearCamera: NSLocalizedString("Near Camera", comment: "")
-        case .center: NSLocalizedString("Center", comment: "")
+        case .nearCamera: TextreamStrings.string("Near Camera", comment: "")
+        case .center: TextreamStrings.string("Center", comment: "")
         }
     }
 
     var description: String {
         switch self {
-        case .nearCamera: NSLocalizedString("Keeps the active line near the front camera for more natural eye contact.", comment: "")
-        case .center: NSLocalizedString("Keeps the active line in the center of the screen.", comment: "")
+        case .nearCamera: TextreamStrings.string("Keeps the active line near the front camera for more natural eye contact.", comment: "")
+        case .center: TextreamStrings.string("Keeps the active line in the center of the screen.", comment: "")
         }
     }
 }
@@ -95,17 +95,17 @@ enum PromptMirrorAxis: String, CaseIterable, Identifiable, Codable {
 
     var label: String {
         switch self {
-        case .horizontal: NSLocalizedString("Horizontal", comment: "")
-        case .vertical: NSLocalizedString("Vertical", comment: "")
-        case .both: NSLocalizedString("Both", comment: "")
+        case .horizontal: TextreamStrings.string("Horizontal", comment: "")
+        case .vertical: TextreamStrings.string("Vertical", comment: "")
+        case .both: TextreamStrings.string("Both", comment: "")
         }
     }
 
     var description: String {
         switch self {
-        case .horizontal: NSLocalizedString("Flips left to right for standard teleprompter glass.", comment: "")
-        case .vertical: NSLocalizedString("Flips top to bottom.", comment: "")
-        case .both: NSLocalizedString("Flips both axes.", comment: "")
+        case .horizontal: TextreamStrings.string("Flips left to right for standard teleprompter glass.", comment: "")
+        case .vertical: TextreamStrings.string("Flips top to bottom.", comment: "")
+        case .both: TextreamStrings.string("Flips both axes.", comment: "")
         }
     }
 
@@ -159,10 +159,10 @@ enum PromptFontFamily: String, CaseIterable, Identifiable, Codable {
 
     var label: String {
         switch self {
-        case .sans: NSLocalizedString("Sans", comment: "")
-        case .serif: NSLocalizedString("Serif", comment: "")
-        case .mono: NSLocalizedString("Mono", comment: "")
-        case .dyslexia: NSLocalizedString("Dyslexia", comment: "")
+        case .sans: TextreamStrings.string("Sans", comment: "")
+        case .serif: TextreamStrings.string("Serif", comment: "")
+        case .mono: TextreamStrings.string("Mono", comment: "")
+        case .dyslexia: TextreamStrings.string("Dyslexia", comment: "")
         }
     }
 

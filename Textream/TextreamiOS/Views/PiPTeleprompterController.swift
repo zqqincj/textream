@@ -95,7 +95,7 @@ final class PiPTeleprompterController: NSObject,
         shouldStartPictureInPictureAfterFirstFrame = true
         pictureInPictureStartRequestedAt = CACurrentMediaTime()
         frameIndex = 0
-        sampleBufferLayer.flush()
+        sampleBufferLayer.sampleBufferRenderer.flush()
         formatDescription = nil
         // Frame timestamps restart at zero for each PiP session. Recreate the
         // timebase at the same point so the first frames are not treated as
@@ -156,7 +156,7 @@ final class PiPTeleprompterController: NSObject,
     }
 
     private func renderFrame() {
-        guard sampleBufferLayer.isReadyForMoreMediaData,
+        guard sampleBufferLayer.sampleBufferRenderer.isReadyForMoreMediaData,
               let pixelBuffer = renderer.makePixelBuffer(
                 width: Int(displaySize.width),
                 height: Int(displaySize.height)
@@ -188,7 +188,7 @@ final class PiPTeleprompterController: NSObject,
             sampleBufferOut: &sampleBuffer
         )
         guard status == noErr, let sampleBuffer else { return }
-        sampleBufferLayer.enqueue(sampleBuffer)
+        sampleBufferLayer.sampleBufferRenderer.enqueue(sampleBuffer)
         frameIndex += 1
 
         // Keep rendering until AVKit reports that PiP can start. The system
@@ -197,7 +197,7 @@ final class PiPTeleprompterController: NSObject,
         guard shouldStartPictureInPictureAfterFirstFrame else { return }
 
         let elapsed = CACurrentMediaTime() - (pictureInPictureStartRequestedAt ?? CACurrentMediaTime())
-        guard sampleBufferLayer.status == .rendering else {
+        guard sampleBufferLayer.sampleBufferRenderer.status == .rendering else {
             if elapsed > 3 {
                 failPictureInPictureStart(reason: "首帧尚未进入显示状态")
             }
@@ -343,7 +343,9 @@ private final class PiPTeleprompterRenderer {
                 kCVPixelBufferWidthKey as String: width,
                 kCVPixelBufferHeightKey as String: height,
                 kCVPixelBufferCGImageCompatibilityKey as String: true,
-                kCVPixelBufferCGBitmapContextCompatibilityKey as String: true
+                kCVPixelBufferCGBitmapContextCompatibilityKey as String: true,
+                // AVSampleBufferDisplayLayer shares pixel data through IOSurface.
+                kCVPixelBufferIOSurfacePropertiesKey as String: [:]
             ]
             var pool: CVPixelBufferPool?
             guard CVPixelBufferPoolCreate(
@@ -437,6 +439,7 @@ private final class PiPTeleprompterRenderer {
             context: nil
         )
         UIGraphicsPopContext()
+        context.flush()
         context.restoreGState()
     }
 }

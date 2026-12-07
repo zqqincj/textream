@@ -2,6 +2,14 @@ name: Build Textream iOS 17 PiP
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - pip-floating
+    paths:
+      - '.github/workflows/build-ios-pip.yml'
+      - 'Textream/TextreamiOS/Views/PiPTeleprompterController.swift'
+      - 'Textream/TextreamiOS/Capture/CaptureController.swift'
+      - 'Textream/TextreamiOS/Models/PromptSessionController.swift'
 
 permissions:
   contents: read

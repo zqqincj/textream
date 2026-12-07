@@ -24,7 +24,7 @@ final class PiPTeleprompterController: NSObject,
     var onPlaybackChanged: ((Bool) -> Void)?
     var onSkipInterval: ((TimeInterval) -> Void)?
 
-    private let displaySize = CGSize(width: 720, height: 320)
+    private let displaySize = CGSize(width: 720, height: 405)
     private let frameRate: Int32 = 15
     private let sampleBufferLayer = AVSampleBufferDisplayLayer()
     private let renderer = PiPTeleprompterRenderer()
@@ -166,7 +166,7 @@ final class PiPTeleprompterController: NSObject,
         }
 
         guard let formatDescription else { return }
-        let timing = CMSampleTimingInfo(
+        var timing = CMSampleTimingInfo(
             duration: CMTime(value: 1, timescale: frameRate),
             presentationTimeStamp: CMTime(value: frameIndex, timescale: frameRate),
             decodeTimeStamp: .invalid

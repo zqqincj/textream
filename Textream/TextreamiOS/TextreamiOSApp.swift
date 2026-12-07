@@ -10,21 +10,26 @@ struct TextreamiOSApp: App {
             if ProcessInfo.processInfo.arguments.contains("-TextreamGalleryPreview") {
                 SavedRecordingsGallery(store: Self.galleryPreviewStore())
                     .preferredColorScheme(.dark)
+                    .environment(\.locale, Locale(identifier: "zh-Hans"))
             } else if ProcessInfo.processInfo.arguments.contains("-TextreamSettingsPreview") {
                 SettingsView(model: model)
                     .preferredColorScheme(.dark)
+                    .environment(\.locale, Locale(identifier: "zh-Hans"))
             } else if ProcessInfo.processInfo.arguments.contains("-TextreamPromptPreview") {
                 PromptSessionView(configuration: Self.promptPreviewConfiguration())
                     .preferredColorScheme(.dark)
+                    .environment(\.locale, Locale(identifier: "zh-Hans"))
             } else if ProcessInfo.processInfo.arguments.contains("-TextreamOuterDisplayPreview") {
                 OuterDisplayPromptPreview(configuration: Self.promptPreviewConfiguration())
             } else {
                 RootView(model: model)
                     .preferredColorScheme(.dark)
+                    .environment(\.locale, Locale(identifier: "zh-Hans"))
             }
             #else
             RootView(model: model)
                 .preferredColorScheme(.dark)
+                    .environment(\.locale, Locale(identifier: "zh-Hans"))
             #endif
         }
     }

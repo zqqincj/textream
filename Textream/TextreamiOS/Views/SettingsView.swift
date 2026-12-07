@@ -287,9 +287,9 @@ enum TextreamAppInfo {
         }
         guard let build = infoDictionary["CFBundleVersion"] as? String,
               !build.isEmpty else {
-            return "Version \(version)"
+            return String(format: NSLocalizedString("Version %@", comment: ""), version)
         }
-        return "Version \(version) (\(build))"
+        return String(format: NSLocalizedString("Version %@ (%@)", comment: ""), version, build)
     }
 }
 

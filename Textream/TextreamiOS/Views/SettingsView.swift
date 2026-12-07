@@ -232,7 +232,7 @@ struct SettingsView: View {
     }
 
     private func localizedName(for locale: Locale) -> String {
-        Locale.current.localizedString(forIdentifier: locale.identifier) ?? locale.identifier
+        Locale(identifier: "zh-Hans").localizedString(forIdentifier: locale.identifier) ?? locale.identifier
     }
 
     private static func bestLocale(in supported: [Locale], matching preferred: Locale) -> Locale? {

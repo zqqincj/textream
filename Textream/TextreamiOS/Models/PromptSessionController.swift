@@ -233,23 +233,29 @@ final class PromptSessionController {
     }
 
     func skipPrompt(by interval: TimeInterval) {
-        let currentWordProgress: Double
-        let wordsPerSecond: Double
         switch configuration.followMode {
         case .wordTracking:
-            currentWordProgress = prompt.wordProgress(
-                forCharacterOffset: speechFollower.recognizedCharacterCount
-            )
-            wordsPerSecond = 2.5
+            let scalars = prompt.text.unicodeScalars
+            let hanCount = scalars.filter {
+                (0x3400...0x4DBF).contains($0.value)
+                    || (0x4E00...0x9FFF).contains($0.value)
+                    || (0xF900...0xFAFF).contains($0.value)
+                    || (0x20000...0x2FA1F).contains($0.value)
+            }.count
+            let isChineseScript = !scalars.isEmpty
+                && Double(hanCount) / Double(scalars.count) > 0.15
+            let charactersPerSecond = isChineseScript ? 5.0 : 14.0
+            let target = speechFollower.recognizedCharacterCount
+                + Int((interval * charactersPerSecond).rounded())
+            jump(to: target)
+
         case .classic, .voiceActivated:
-            currentWordProgress = timerWordProgress
-            wordsPerSecond = scrollSpeed
+            let target = min(
+                Double(prompt.words.count),
+                max(0, timerWordProgress + interval * scrollSpeed)
+            )
+            jump(to: prompt.characterOffset(forWordProgress: target))
         }
-        let target = min(
-            Double(prompt.words.count),
-            max(0, currentWordProgress + interval * wordsPerSecond)
-        )
-        jump(to: prompt.characterOffset(forWordProgress: target))
     }
 
     func updatePictureInPictureProgress() {

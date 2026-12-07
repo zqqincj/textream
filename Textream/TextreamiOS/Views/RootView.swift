@@ -83,9 +83,13 @@ struct RootView: View {
                 languageSuggestions: languageSuggestions
             )
         }
-        .fullScreenCover(isPresented: $model.isShowingSession) {
+        .fullScreenCover(
+            isPresented: $model.isShowingSession,
+            onDismiss: { model.shouldStartFloatingPrompt = false }
+        ) {
             PromptSessionView(
                 configuration: model.configuration(),
+                startsInPictureInPicture: model.shouldStartFloatingPrompt,
                 onScrollSpeedChanged: { speed in
                     model.scrollSpeed = speed
                 },
@@ -399,11 +403,30 @@ struct RootView: View {
     }
 
     private func floatingStartAction(horizontalPadding: CGFloat, bottomPadding: CGFloat) -> some View {
-        startSessionButton
-            .padding(.horizontal, horizontalPadding)
-            .padding(.bottom, bottomPadding)
-            .frame(maxWidth: .infinity)
-            
+        VStack(spacing: 10) {
+            floatingPromptButton
+            startSessionButton
+        }
+        .padding(.horizontal, horizontalPadding)
+        .padding(.bottom, bottomPadding)
+        .frame(maxWidth: .infinity)
+    }
+
+    private var floatingPromptButton: some View {
+        Button {
+            model.startFloatingSession()
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "pip.enter")
+                Text(TextreamStrings.string("Start floating prompt", comment: ""))
+            }
+            .font(.headline)
+            .frame(maxWidth: .infinity, minHeight: RootFloatingActionLayout.buttonMinimumHeight)
+        }
+        .buttonStyle(.borderedProminent)
+        .tint(.green)
+        .disabled(!model.canStart)
+        .accessibilityIdentifier("startFloatingPromptButton")
     }
 
     private var startSessionButton: some View {

@@ -679,7 +679,7 @@ struct PromptSessionView: View {
     private var scrollSpeedIndicator: some View {
         HStack(spacing: 12) {
             Image(systemName: "chevron.left")
-            Text(String(format: "%.1f words/s", controller.scrollSpeed))
+            Text(String(format: NSLocalizedString("%.1f words/s", comment: ""), controller.scrollSpeed))
                 .font(.headline.monospacedDigit())
             Image(systemName: "chevron.right")
         }
@@ -885,7 +885,7 @@ private struct MirrorSessionSettingsPanel: View {
                     HStack {
                         settingLabel("SCROLL SPEED")
                         Spacer()
-                        Text(String(format: "%.1f words/s", scrollSpeed.wrappedValue))
+                        Text(String(format: NSLocalizedString("%.1f words/s", comment: ""), scrollSpeed.wrappedValue))
                             .font(.caption.monospacedDigit().weight(.semibold))
                             .foregroundStyle(.secondary)
                     }

@@ -3,6 +3,7 @@
 import CoreGraphics
 import CoreMedia
 import CoreVideo
+import Observation
 import UIKit
 import SwiftUI
 
@@ -32,6 +33,8 @@ final class PiPTeleprompterController: NSObject,
     private var displayLink: CADisplayLink?
     private var timebase: CMTimebase?
     private var formatDescription: CMVideoFormatDescription?
+    private var pixelBufferPool: CVPixelBufferPool?
+    private var pixelBufferPoolSize = CGSize.zero
     private var frameIndex: Int64 = 0
     private var isPlaying = true
 
@@ -87,13 +90,16 @@ final class PiPTeleprompterController: NSObject,
 
         errorMessage = nil
         isStarting = true
-        isPlaying = true
         frameIndex = 0
         sampleBufferLayer.flush()
         formatDescription = nil
         renderFrame()
         startDisplayLink()
         pipController.startPictureInPicture()
+    }
+
+    func setPlaybackState(isPlaying: Bool) {
+        self.isPlaying = isPlaying
     }
 
     func stop() {
@@ -169,7 +175,7 @@ final class PiPTeleprompterController: NSObject,
             allocator: kCFAllocatorDefault,
             imageBuffer: pixelBuffer,
             formatDescription: formatDescription,
-            sampleTiming: [timing],
+            sampleTiming: withUnsafePointer(to: timing) { $0 },
             sampleBufferOut: &sampleBuffer
         )
         guard status == noErr, let sampleBuffer else { return }
@@ -258,21 +264,28 @@ private final class PiPTeleprompterRenderer {
     }
 
     func makePixelBuffer(width: Int, height: Int) -> CVPixelBuffer? {
-        var pool: CVPixelBufferPool?
-        let attributes: [String: Any] = [
-            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
-            kCVPixelBufferWidthKey as String: width,
-            kCVPixelBufferHeightKey as String: height,
-            kCVPixelBufferCGImageCompatibilityKey as String: true,
-            kCVPixelBufferCGBitmapContextCompatibilityKey as String: true
-        ]
-        guard CVPixelBufferPoolCreate(
-            kCFAllocatorDefault,
-            nil,
-            attributes as CFDictionary,
-            &pool
-        ) == kCVReturnSuccess, let pool else { return nil }
+        if pixelBufferPool == nil
+            || pixelBufferPoolSize.width != CGFloat(width)
+            || pixelBufferPoolSize.height != CGFloat(height) {
+            let attributes: [String: Any] = [
+                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+                kCVPixelBufferWidthKey as String: width,
+                kCVPixelBufferHeightKey as String: height,
+                kCVPixelBufferCGImageCompatibilityKey as String: true,
+                kCVPixelBufferCGBitmapContextCompatibilityKey as String: true
+            ]
+            var pool: CVPixelBufferPool?
+            guard CVPixelBufferPoolCreate(
+                kCFAllocatorDefault,
+                nil,
+                attributes as CFDictionary,
+                &pool
+            ) == kCVReturnSuccess, let pool else { return nil }
+            pixelBufferPool = pool
+            pixelBufferPoolSize = CGSize(width: width, height: height)
+        }
 
+        guard let pool = pixelBufferPool else { return nil }
         var pixelBuffer: CVPixelBuffer?
         guard CVPixelBufferPoolCreatePixelBuffer(
             kCFAllocatorDefault,

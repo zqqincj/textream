@@ -21,12 +21,16 @@ struct PromptSessionView: View {
     @AppStorage("ios.showsScriptOnOuterDisplay") private var showsScriptOnOuterDisplay = true
     private let onScrollSpeedChanged: (Double) -> Void
     private let onDisplaySettingsChanged: (PromptDisplaySettings) -> Void
+    private let startsInPictureInPicture: Bool
+    @State private var didAutoStartPictureInPicture = false
 
     init(
         configuration: PromptSessionConfiguration,
+        startsInPictureInPicture: Bool = false,
         onScrollSpeedChanged: @escaping (Double) -> Void = { _ in },
         onDisplaySettingsChanged: @escaping (PromptDisplaySettings) -> Void = { _ in }
     ) {
+        self.startsInPictureInPicture = startsInPictureInPicture
         self.onScrollSpeedChanged = onScrollSpeedChanged
         self.onDisplaySettingsChanged = onDisplaySettingsChanged
         _controller = State(initialValue: PromptSessionController(configuration: configuration))
@@ -290,7 +294,16 @@ struct PromptSessionView: View {
             isPromptSessionVisible = true
             updateIdleTimer(for: scenePhase)
         }
-        .task { await controller.prepare() }
+        .task {
+            await controller.prepare()
+            guard startsInPictureInPicture, !didAutoStartPictureInPicture else { return }
+            didAutoStartPictureInPicture = true
+            // Let SwiftUI finish attaching and laying out the sample-buffer host
+            // before asking AVKit to enter PiP.
+            try? await Task.sleep(for: .milliseconds(250))
+            guard !Task.isCancelled else { return }
+            controller.togglePictureInPicture()
+        }
         .onChange(of: scenePhase) { _, phase in
             updateIdleTimer(for: phase)
             if phase != .active {

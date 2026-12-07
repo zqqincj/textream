@@ -58,19 +58,19 @@ enum CaptureIssue: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .cameraPermissionDenied:
-            "Camera access is turned off for Textream."
+            NSLocalizedString("Camera access is turned off for Textream.", comment: "")
         case .microphonePermissionDenied:
-            "Microphone access is turned off for Textream."
+            NSLocalizedString("Microphone access is turned off for Textream.", comment: "")
         case .cameraUnavailable:
-            "A camera is not available on this device."
+            NSLocalizedString("A camera is not available on this device.", comment: "")
         case .microphoneUnavailable:
-            "A microphone is not available on this device."
+            NSLocalizedString("A microphone is not available on this device.", comment: "")
         case .configurationFailed(let detail):
             "Camera setup failed: \(detail)"
         case .recordingUnavailable:
-            "Video recording is not available."
+            NSLocalizedString("Video recording is not available.", comment: "")
         case .photosPermissionDenied:
-            "Photos access is required to save this video."
+            NSLocalizedString("Photos access is required to save this video.", comment: "")
         case .saveFailed(let detail):
             "The video could not be saved: \(detail)"
         }
@@ -319,7 +319,7 @@ final class CaptureController: NSObject, AVCaptureAudioDataOutputSampleBufferDel
         do {
             url = try Self.makePendingRecordingURL()
         } catch {
-            errorMessage = String(format: NSLocalizedString("%@ %@", comment: ""), CaptureIssue.recordingUnavailable.localizedDescription, error.localizedDescription)
+            errorMessage = String(format: NSLocalizedString("Recording setup failed: %@", comment: ""), error.localizedDescription)
             return false
         }
         errorMessage = nil
@@ -749,7 +749,7 @@ final class CaptureController: NSObject, AVCaptureAudioDataOutputSampleBufferDel
             let duration = await Self.videoDuration(at: url)
             let assetIdentifier = try await Self.saveVideoToPhotos(url)
             failedRecordingURL = nil
-            lastSavedMessage = NSLocalizedString("Saved to Photos", comment: "")
+            lastSavedMessage = NSLocalizedString(NSLocalizedString("Saved to Photos", comment: ""), comment: "")
             savedRecordingsStore.remember(assetIdentifier: assetIdentifier)
             lastSavedRecording = SavedRecording(
                 assetIdentifier: assetIdentifier,

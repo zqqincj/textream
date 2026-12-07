@@ -283,8 +283,8 @@ struct SavedRecordingsGallery: View {
 
     private var selectionCountText: String {
         selectedIdentifiers.isEmpty
-            ? "Select recordings"
-            : "\(selectedIdentifiers.count) selected"
+            ? NSLocalizedString("Select recordings", comment: "")
+            : String(format: NSLocalizedString("%d selected", comment: ""), selectedIdentifiers.count)
     }
 
     private func handleTap(_ recording: SavedRecording) {

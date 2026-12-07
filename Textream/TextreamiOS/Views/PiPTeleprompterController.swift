@@ -182,10 +182,23 @@ final class PiPTeleprompterController: NSObject,
         guard status == noErr, let sampleBuffer else { return }
         sampleBufferLayer.enqueue(sampleBuffer)
         frameIndex += 1
-        if shouldStartPictureInPictureAfterFirstFrame {
+
+        // Enqueueing a sample buffer does not mean that AVFoundation has
+        // presented it yet. PiP must not be started until the display layer
+        // reports that its first frame is ready for display.
+        guard shouldStartPictureInPictureAfterFirstFrame,
+              sampleBufferLayer.isReadyForDisplay else { return }
+
+        guard let pipController, pipController.isPictureInPicturePossible else {
             shouldStartPictureInPictureAfterFirstFrame = false
-            pipController?.startPictureInPicture()
+            isStarting = false
+            errorMessage = "画中画当前不可用，请检查系统设置后重试。"
+            stopDisplayLink()
+            return
         }
+
+        shouldStartPictureInPictureAfterFirstFrame = false
+        pipController.startPictureInPicture()
     }
 
     func pictureInPictureController(

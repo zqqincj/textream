@@ -749,7 +749,7 @@ final class CaptureController: NSObject, AVCaptureAudioDataOutputSampleBufferDel
             let duration = await Self.videoDuration(at: url)
             let assetIdentifier = try await Self.saveVideoToPhotos(url)
             failedRecordingURL = nil
-            lastSavedMessage = NSLocalizedString(NSLocalizedString("Saved to Photos", comment: ""), comment: "")
+            lastSavedMessage = NSLocalizedString("Saved to Photos", comment: "")
             savedRecordingsStore.remember(assetIdentifier: assetIdentifier)
             lastSavedRecording = SavedRecording(
                 assetIdentifier: assetIdentifier,

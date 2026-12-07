@@ -49,7 +49,7 @@ final class PromptSessionController {
     private(set) var isPromptRunning = false
     private(set) var showsCamera: Bool
     private(set) var timerWordProgress: Double = 0
-    private(set) var preparationMessage = "Preparing…"
+    private(set) var preparationMessage = NSLocalizedString("Preparing…", comment: "")
     private(set) var isUserScrolling = false
     private(set) var isSpeechReady = false
     private(set) var scrollSpeed: Double
@@ -131,42 +131,42 @@ final class PromptSessionController {
     }
 
     var statusText: String {
-        if captureController.isSaving { return "Saving to Photos…" }
-        if captureController.recordingState == .starting { return "Preparing recording…" }
-        if captureController.recordingState == .stopping { return "Finishing recording…" }
+        if captureController.isSaving { return NSLocalizedString("Saving to Photos…", comment: "") }
+        if captureController.recordingState == .starting { return NSLocalizedString("Preparing recording…", comment: "") }
+        if captureController.recordingState == .stopping { return NSLocalizedString("Finishing recording…", comment: "") }
         if captureController.isActivelyRecording {
             return Self.durationString(captureController.elapsedRecordingTime)
         }
         if !isPrepared { return preparationMessage }
-        if isFinished { return "Script complete" }
+        if isFinished { return NSLocalizedString("Script complete", comment: "") }
         if !isPromptRunning {
             if configuration.sessionMode == .record {
                 return captureController.canRetrySave
-                    ? "Recording pending"
-                    : (canRecord ? "Ready to record" : "Recording unavailable")
+                    ? NSLocalizedString("Recording pending", comment: "")
+                    : (canRecord ? NSLocalizedString("Ready to record", comment: "") : NSLocalizedString("Recording unavailable", comment: ""))
             }
-            return "Paused"
+            return NSLocalizedString("Paused", comment: "")
         }
         switch configuration.followMode {
         case .classic:
-            return "Auto-scrolling"
+            return NSLocalizedString("Auto-scrolling", comment: "")
         case .voiceActivated:
-            return speechFollower.isSpeaking ? "Following your voice" : "Waiting for your voice"
+            return speechFollower.isSpeaking ? NSLocalizedString("Following your voice", comment: "") : NSLocalizedString("Waiting for your voice", comment: "")
         case .wordTracking:
-            return speechFollower.isStarting ? "Starting speech recognition…" : "Following your words"
+            return speechFollower.isStarting ? NSLocalizedString("Starting speech recognition…", comment: "") : NSLocalizedString("Following your words", comment: "")
         }
     }
 
     func prepare() async {
         guard !isPrepared else { return }
-        preparationMessage = "Preparing speech…"
+        preparationMessage = NSLocalizedString("Preparing speech…", comment: "")
         let speechReady = await speechFollower.prepare(
             source: prompt,
             mode: configuration.followMode,
             localeIdentifier: configuration.speechLocaleIdentifier
         )
 
-        preparationMessage = showsCamera ? "Preparing camera…" : "Preparing microphone…"
+        preparationMessage = showsCamera ? NSLocalizedString("Preparing camera…", comment: "") : NSLocalizedString("Preparing microphone…", comment: "")
         let captureReady = await captureController.prepare(
             cameraEnabled: showsCamera,
             audioEnabled: configuration.requiresAudioCapture,
@@ -174,7 +174,7 @@ final class PromptSessionController {
             cameraRequired: configuration.sessionMode == .record
         )
         if configuration.sessionMode == .record, captureReady {
-            preparationMessage = "Preparing Photos…"
+            preparationMessage = NSLocalizedString("Preparing Photos…", comment: "")
             _ = await captureController.preparePhotosAccessForRecording()
         }
         guard !Task.isCancelled else { return }

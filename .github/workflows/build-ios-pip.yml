@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - pip-floating
+  pull_request:
+    branches:
+      - ios17-compat
   workflow_dispatch:
 
 permissions:

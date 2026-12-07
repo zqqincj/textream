@@ -408,27 +408,37 @@ struct PromptSessionView: View {
         .accessibilityHidden(isShowingMirrorSettings)
     }
 
+    /// Kept in the top-right action row, beside mirror settings.
+    /// The visible Chinese label makes the floating-window entry point easy to discover.
     private var pictureInPictureButton: some View {
-        Button {
+        let isActive = controller.pipController.isPictureInPictureActive
+        let title = TextreamStrings.string(
+            isActive ? "Stop floating prompt" : "Start floating prompt",
+            comment: ""
+        )
+
+        return Button {
             controller.togglePictureInPicture()
         } label: {
-            Image(systemName: controller.pipController.isPictureInPictureActive ? "pip.exit" : "pip.enter")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 30, height: 30)
-                .background(.ultraThinMaterial, in: Circle())
-                .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
+            HStack(spacing: 7) {
+                Image(systemName: isActive ? "pip.exit" : "pip.enter")
+                    .font(.system(size: 14, weight: .semibold))
+                Text(title)
+                    .font(.system(size: 13, weight: .semibold))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 12)
+            .frame(height: 40)
+            .background(.ultraThinMaterial, in: Capsule())
+            .overlay {
+                Capsule()
+                    .strokeBorder(.white.opacity(0.22), lineWidth: 1)
+            }
+            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(
-            TextreamStrings.string(
-                controller.pipController.isPictureInPictureActive
-                    ? "Stop floating prompt"
-                    : "Start floating prompt",
-                comment: ""
-            )
-        )
+        .accessibilityLabel(title)
         .accessibilityIdentifier("pictureInPictureButton")
     }
 

@@ -159,8 +159,12 @@ private actor SpeechLanguageSuggestionService {
 
         let requestedLocale = Locale(identifier: detected.identifier)
         guard !Task.isCancelled else { return nil }
-        guard let locale = await SpeechTranscriber.supportedLocale(equivalentTo: requestedLocale),
-              let languageCode = detected.language.languageCode?.identifier else { return nil }
+        let supportedLocales = SFSpeechRecognizer.supportedLocales()
+        guard let locale = SpeechLocaleSupport.closestSupportedLocale(
+            for: requestedLocale.language,
+            preferredRegion: requestedLocale.region,
+            supportedLocales: Array(supportedLocales)
+        ), let languageCode = detected.language.languageCode?.identifier else { return nil }
 
         return SpeechLanguageSuggestion(
             detectedLanguageIdentifier: detected.identifier,

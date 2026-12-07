@@ -10,8 +10,8 @@ enum SessionMode: String, CaseIterable, Identifiable, Codable {
 
     var label: String {
         switch self {
-        case .read: "Read"
-        case .record: "Record"
+        case .read: NSLocalizedString("Read", comment: "")
+        case .record: NSLocalizedString("Record", comment: "")
         }
     }
 
@@ -32,25 +32,25 @@ enum FollowMode: String, CaseIterable, Identifiable, Codable {
 
     var label: String {
         switch self {
-        case .wordTracking: "Word Tracking"
-        case .classic: "Classic"
-        case .voiceActivated: "Voice-Activated"
+        case .wordTracking: NSLocalizedString("Word Tracking", comment: "")
+        case .classic: NSLocalizedString("Classic", comment: "")
+        case .voiceActivated: NSLocalizedString("Voice-Activated", comment: "")
         }
     }
 
     var shortLabel: String {
         switch self {
-        case .wordTracking: "Follow"
-        case .classic: "Auto"
-        case .voiceActivated: "Voice"
+        case .wordTracking: NSLocalizedString("Follow", comment: "")
+        case .classic: NSLocalizedString("Auto", comment: "")
+        case .voiceActivated: NSLocalizedString("Voice", comment: "")
         }
     }
 
     var description: String {
         switch self {
-        case .wordTracking: "Follows and highlights the words you say."
-        case .classic: "Scrolls at a constant speed without the microphone."
-        case .voiceActivated: "Scrolls while you speak and pauses in silence."
+        case .wordTracking: NSLocalizedString("Follows and highlights the words you say.", comment: "")
+        case .classic: NSLocalizedString("Scrolls at a constant speed without the microphone.", comment: "")
+        case .voiceActivated: NSLocalizedString("Scrolls while you speak and pauses in silence.", comment: "")
         }
     }
 
@@ -73,15 +73,15 @@ enum PromptReadingPosition: String, CaseIterable, Identifiable, Codable {
 
     var label: String {
         switch self {
-        case .nearCamera: "Near Camera"
-        case .center: "Center"
+        case .nearCamera: NSLocalizedString("Near Camera", comment: "")
+        case .center: NSLocalizedString("Center", comment: "")
         }
     }
 
     var description: String {
         switch self {
-        case .nearCamera: "Keeps the active line near the front camera for more natural eye contact."
-        case .center: "Keeps the active line in the center of the screen."
+        case .nearCamera: NSLocalizedString("Keeps the active line near the front camera for more natural eye contact.", comment: "")
+        case .center: NSLocalizedString("Keeps the active line in the center of the screen.", comment: "")
         }
     }
 }
@@ -95,17 +95,17 @@ enum PromptMirrorAxis: String, CaseIterable, Identifiable, Codable {
 
     var label: String {
         switch self {
-        case .horizontal: "Horizontal"
-        case .vertical: "Vertical"
-        case .both: "Both"
+        case .horizontal: NSLocalizedString("Horizontal", comment: "")
+        case .vertical: NSLocalizedString("Vertical", comment: "")
+        case .both: NSLocalizedString("Both", comment: "")
         }
     }
 
     var description: String {
         switch self {
-        case .horizontal: "Flips left to right for standard teleprompter glass."
-        case .vertical: "Flips top to bottom."
-        case .both: "Flips both axes."
+        case .horizontal: NSLocalizedString("Flips left to right for standard teleprompter glass.", comment: "")
+        case .vertical: NSLocalizedString("Flips top to bottom.", comment: "")
+        case .both: NSLocalizedString("Flips both axes.", comment: "")
         }
     }
 
@@ -159,10 +159,10 @@ enum PromptFontFamily: String, CaseIterable, Identifiable, Codable {
 
     var label: String {
         switch self {
-        case .sans: "Sans"
-        case .serif: "Serif"
-        case .mono: "Mono"
-        case .dyslexia: "Dyslexia"
+        case .sans: NSLocalizedString("Sans", comment: "")
+        case .serif: NSLocalizedString("Serif", comment: "")
+        case .mono: NSLocalizedString("Mono", comment: "")
+        case .dyslexia: NSLocalizedString("Dyslexia", comment: "")
         }
     }
 

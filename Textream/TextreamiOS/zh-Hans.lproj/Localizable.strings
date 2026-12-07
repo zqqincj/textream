@@ -215,3 +215,6 @@
 "Low" = "较暗";
 "Medium" = "适中";
 "Bright" = "明亮";
+
+"Start floating prompt" = "启动悬浮提词";
+"Stop floating prompt" = "关闭悬浮提词";

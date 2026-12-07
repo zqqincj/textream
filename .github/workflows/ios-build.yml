@@ -12,6 +12,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: textream-ios17-build
+  cancel-in-progress: true
+
 jobs:
   build-ios:
     runs-on: macos-26

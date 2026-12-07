@@ -1,3 +1,4 @@
+import Combine
 import CoreGraphics
 import Foundation
 import Observation
@@ -44,7 +45,7 @@ enum PromptScrollSpeedAdjustment {
 /// reconstructions from creating extra PiP/capture controllers and observers.
 @MainActor
 final class PromptSessionControllerStore: ObservableObject {
-    let controller: PromptSessionController
+    @Published private(set) var controller: PromptSessionController
 
     init(configuration: PromptSessionConfiguration) {
         controller = PromptSessionController(configuration: configuration)

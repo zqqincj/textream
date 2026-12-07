@@ -33,7 +33,7 @@ struct LanguageSuggestionBanner: View {
             }
 
             Button("Use \(suggestion.languageName)", action: onUse)
-                .buttonStyle(.glassProminent)
+                .buttonStyle(.borderedProminent)
                 .controlSize(.small)
                 .accessibilityHint("Changes Word Tracking to \(suggestion.localeName)")
         }

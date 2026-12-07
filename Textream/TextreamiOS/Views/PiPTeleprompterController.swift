@@ -37,6 +37,7 @@ final class PiPTeleprompterController: NSObject,
     private var pixelBufferPoolSize = CGSize.zero
     private var frameIndex: Int64 = 0
     private var isPlaying = true
+    private var shouldStartPictureInPictureAfterFirstFrame = false
 
     override init() {
         super.init()
@@ -90,12 +91,12 @@ final class PiPTeleprompterController: NSObject,
 
         errorMessage = nil
         isStarting = true
+        shouldStartPictureInPictureAfterFirstFrame = true
         frameIndex = 0
         sampleBufferLayer.flush()
         formatDescription = nil
-        renderFrame()
         startDisplayLink()
-        pipController.startPictureInPicture()
+        renderFrame()
     }
 
     func setPlaybackState(isPlaying: Bool) {
@@ -107,6 +108,7 @@ final class PiPTeleprompterController: NSObject,
             pipController?.stopPictureInPicture()
         } else {
             isStarting = false
+            shouldStartPictureInPictureAfterFirstFrame = false
             stopDisplayLink()
         }
     }
@@ -181,6 +183,10 @@ final class PiPTeleprompterController: NSObject,
         guard status == noErr, let sampleBuffer else { return }
         sampleBufferLayer.enqueue(sampleBuffer)
         frameIndex += 1
+        if shouldStartPictureInPictureAfterFirstFrame {
+            shouldStartPictureInPictureAfterFirstFrame = false
+            pipController?.startPictureInPicture()
+        }
     }
 
     func pictureInPictureController(
@@ -216,6 +222,7 @@ final class PiPTeleprompterController: NSObject,
         _ pictureInPictureController: AVPictureInPictureController
     ) {
         isStarting = false
+        shouldStartPictureInPictureAfterFirstFrame = false
         isPictureInPictureActive = true
     }
 
@@ -223,6 +230,7 @@ final class PiPTeleprompterController: NSObject,
         _ pictureInPictureController: AVPictureInPictureController
     ) {
         isStarting = false
+        shouldStartPictureInPictureAfterFirstFrame = false
         isPictureInPictureActive = false
         stopDisplayLink()
     }
@@ -232,6 +240,7 @@ final class PiPTeleprompterController: NSObject,
         failedToStartPictureInPictureWithError error: Error
     ) {
         isStarting = false
+        shouldStartPictureInPictureAfterFirstFrame = false
         isPictureInPictureActive = false
         errorMessage = error.localizedDescription
         stopDisplayLink()

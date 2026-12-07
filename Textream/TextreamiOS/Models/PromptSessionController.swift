@@ -136,7 +136,7 @@ final class PromptSessionController {
     }
 
     var errorMessage: String? {
-        captureController.errorMessage ?? speechFollower.errorMessage
+        pipController.errorMessage ?? captureController.errorMessage ?? speechFollower.errorMessage
     }
 
     var statusText: String {

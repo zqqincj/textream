@@ -37,7 +37,7 @@ final class SpeechFollower {
         self.source = source
         self.matcher = PromptMatcher(source: source)
         self.mode = mode
-        self.localeIdentifier = localeIdentifier
+        self.localeIdentifier = Self.resolvedLocaleIdentifier(for: source.text, preferred: localeIdentifier)
         recognizedCharacterCount = matcher.recognizedCharacterCount
         errorMessage = nil
 
@@ -270,6 +270,47 @@ final class SpeechFollower {
         isSpeaking = false
         errorMessage = message
         cleanupRecognition()
+    }
+
+    /// Select a recognizer locale that matches the script. The original app
+    /// defaulted to en-US, which made Chinese scripts impossible to follow
+    /// unless users found and changed the language picker themselves.
+    private static func resolvedLocaleIdentifier(for text: String, preferred: String) -> String {
+        let scalars = Array(text.unicodeScalars)
+        let hanCount = scalars.filter { scalar in
+            (0x3400...0x4DBF).contains(scalar.value)
+                || (0x4E00...0x9FFF).contains(scalar.value)
+                || (0xF900...0xFAFF).contains(scalar.value)
+                || (0x20000...0x2FA1F).contains(scalar.value)
+        }.count
+        let kanaCount = scalars.filter { scalar in
+            (0x3040...0x30FF).contains(scalar.value)
+                || (0x31F0...0x31FF).contains(scalar.value)
+        }.count
+
+        let languageCode: String
+        if kanaCount > 0 {
+            languageCode = "ja"
+        } else if hanCount > 0 {
+            languageCode = "zh"
+        } else {
+            return preferred
+        }
+
+        let candidates = SFSpeechRecognizer.supportedLocales().filter {
+            $0.language.languageCode?.identifier == languageCode
+        }
+        guard !candidates.isEmpty else { return preferred }
+
+        if languageCode == "zh" {
+            if let simplified = candidates.first(where: {
+                $0.language.script?.identifier == "Hans"
+                    || ["zh-cn", "zh-hans-cn"].contains($0.identifier.lowercased().replacingOccurrences(of: "_", with: "-"))
+            }) {
+                return simplified.identifier
+            }
+        }
+        return candidates.first?.identifier ?? preferred
     }
 
     // Speech invokes its authorization completion on an arbitrary queue. Keep

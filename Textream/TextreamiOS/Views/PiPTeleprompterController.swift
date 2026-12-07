@@ -36,6 +36,7 @@ final class PiPTeleprompterController: NSObject,
     private var frameIndex: Int64 = 0
     private var isPlaying = true
     private var shouldStartPictureInPictureAfterFirstFrame = false
+    private var pictureInPictureStartRequestedAt: CFTimeInterval?
 
     override init() {
         super.init()
@@ -81,8 +82,10 @@ final class PiPTeleprompterController: NSObject,
     }
 
     func start() {
-        guard Self.isSupported, pipController != nil, hostView != nil else {
-            errorMessage = "Picture-in-picture is not ready."
+        guard Self.isSupported, pipController != nil,
+              let hostView, hostView.window != nil,
+              hostView.bounds.width > 0, hostView.bounds.height > 0 else {
+            errorMessage = "悬浮提词显示层尚未准备好，请稍候再试。"
             return
         }
         guard !isPictureInPictureActive, !isStarting else { return }
@@ -90,6 +93,7 @@ final class PiPTeleprompterController: NSObject,
         errorMessage = nil
         isStarting = true
         shouldStartPictureInPictureAfterFirstFrame = true
+        pictureInPictureStartRequestedAt = CACurrentMediaTime()
         frameIndex = 0
         sampleBufferLayer.flush()
         formatDescription = nil
@@ -183,22 +187,47 @@ final class PiPTeleprompterController: NSObject,
         sampleBufferLayer.enqueue(sampleBuffer)
         frameIndex += 1
 
-        // Enqueueing a sample buffer does not mean that AVFoundation has
-        // presented it yet. PiP must not be started until the display layer
-        // reports that its first frame is ready for display.
-        guard shouldStartPictureInPictureAfterFirstFrame,
-              sampleBufferLayer.status == .rendering else { return }
+        // Keep rendering until AVKit reports that PiP can start. The system
+        // may need a short moment to register the sample-buffer source after
+        // the first frame has entered the display layer.
+        guard shouldStartPictureInPictureAfterFirstFrame else { return }
 
-        guard let pipController, pipController.isPictureInPicturePossible else {
-            shouldStartPictureInPictureAfterFirstFrame = false
-            isStarting = false
-            errorMessage = "画中画当前不可用，请检查系统设置后重试。"
-            stopDisplayLink()
+        let elapsed = CACurrentMediaTime() - (pictureInPictureStartRequestedAt ?? CACurrentMediaTime())
+        guard sampleBufferLayer.status == .rendering else {
+            if elapsed > 3 {
+                failPictureInPictureStart(reason: "首帧尚未进入显示状态")
+            }
+            return
+        }
+
+        guard let pipController else {
+            failPictureInPictureStart(reason: "系统画中画控制器未创建")
+            return
+        }
+
+        guard pipController.isPictureInPicturePossible else {
+            if elapsed > 3 {
+                let bounds = hostView?.bounds ?? .zero
+                let attached = hostView?.window != nil
+                let layerStatus = String(describing: sampleBufferLayer.status)
+                failPictureInPictureStart(
+                    reason: "系统暂不允许启动；窗口挂载：\(attached)，显示区域：\(Int(bounds.width))×\(Int(bounds.height))，图层状态：\(layerStatus)"
+                )
+            }
             return
         }
 
         shouldStartPictureInPictureAfterFirstFrame = false
+        pictureInPictureStartRequestedAt = nil
         pipController.startPictureInPicture()
+    }
+
+    private func failPictureInPictureStart(reason: String) {
+        shouldStartPictureInPictureAfterFirstFrame = false
+        pictureInPictureStartRequestedAt = nil
+        isStarting = false
+        errorMessage = "悬浮提词启动失败：\(reason)"
+        stopDisplayLink()
     }
 
     func pictureInPictureController(
@@ -267,6 +296,7 @@ final class PiPTeleprompterController: NSObject,
     ) {
         isStarting = false
         shouldStartPictureInPictureAfterFirstFrame = false
+        pictureInPictureStartRequestedAt = nil
         isPictureInPictureActive = false
         errorMessage = error.localizedDescription
         stopDisplayLink()
@@ -407,13 +437,25 @@ private final class PiPTeleprompterRenderer {
     }
 }
 
+private final class PiPSampleBufferHostView: UIView {
+    var onLayout: ((UIView) -> Void)?
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        onLayout?(self)
+    }
+}
+
 struct PiPSampleBufferHost: UIViewRepresentable {
     let controller: PiPTeleprompterController
 
     func makeUIView(context: Context) -> UIView {
-        let view = UIView(frame: .zero)
+        let view = PiPSampleBufferHostView(frame: .zero)
         view.backgroundColor = .clear
         view.isUserInteractionEnabled = false
+        view.onLayout = { [weak controller] host in
+            controller?.attach(to: host)
+        }
         controller.attach(to: view)
         return view
     }

@@ -89,8 +89,7 @@ struct RootView: View {
         ) {
             PromptSessionView(
                 configuration: model.configuration(),
-                startsInPictureInPicture: model.shouldStartFloatingPrompt,
-                onScrollSpeedChanged: { speed in
+                 onScrollSpeedChanged: { speed in
                     model.scrollSpeed = speed
                 },
                 onDisplaySettingsChanged: { settings in
@@ -418,7 +417,7 @@ struct RootView: View {
         } label: {
             HStack(spacing: 10) {
                 Image(systemName: "pip.enter")
-                Text(TextreamStrings.string("Start floating prompt", comment: ""))
+                Text(TextreamStrings.string("Prepare floating prompt", comment: ""))
             }
             .font(.headline)
             .frame(maxWidth: .infinity, minHeight: RootFloatingActionLayout.buttonMinimumHeight)

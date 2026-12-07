@@ -37,6 +37,7 @@ final class PiPTeleprompterController: NSObject,
     private var isPlaying = true
     private var shouldStartPictureInPictureAfterFirstFrame = false
     private var pictureInPictureStartRequestedAt: CFTimeInterval?
+    private var lastRendererRecoveryAt: CFTimeInterval = 0
 
     override init() {
         super.init()
@@ -156,6 +157,7 @@ final class PiPTeleprompterController: NSObject,
     }
 
     private func renderFrame() {
+        recoverRendererIfNeeded()
         guard sampleBufferLayer.sampleBufferRenderer.isReadyForMoreMediaData,
               let pixelBuffer = renderer.makePixelBuffer(
                 width: Int(displaySize.width),
@@ -224,6 +226,26 @@ final class PiPTeleprompterController: NSObject,
         shouldStartPictureInPictureAfterFirstFrame = false
         pictureInPictureStartRequestedAt = nil
         pipController.startPictureInPicture()
+    }
+
+    /// AVKit may temporarily revoke video-decoder resources when another
+    /// system camera app takes control. A failed sample-buffer renderer stays
+    /// unable to accept frames until it is flushed back to the unknown state.
+    private func recoverRendererIfNeeded() {
+        let sampleRenderer = sampleBufferLayer.sampleBufferRenderer
+        guard sampleRenderer.status == .failed || sampleRenderer.requiresFlushToResumeDecoding else {
+            return
+        }
+
+        // Avoid repeatedly flushing while iOS still owns the decoder resources.
+        let now = CACurrentMediaTime()
+        guard now - lastRendererRecoveryAt >= 1.0 else { return }
+        lastRendererRecoveryAt = now
+
+        sampleRenderer.flush()
+        formatDescription = nil
+        frameIndex = 0
+        configureTimebase()
     }
 
     private func failPictureInPictureStart(reason: String) {

@@ -429,8 +429,8 @@ struct RootView: View {
     }
 
     private var startSessionLabel: String {
-        if model.sessionMode == .record { return "Open Camera" }
-        return model.mirrorEnabled ? "Start Mirror Mode" : "Start Prompter"
+        if model.sessionMode == .record { return NSLocalizedString("Open Camera", comment: "") }
+        return model.mirrorEnabled ? NSLocalizedString("Start Mirror Mode", comment: "") : NSLocalizedString("Start Prompter", comment: "")
     }
 
     @ViewBuilder

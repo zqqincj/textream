@@ -195,3 +195,8 @@
 "%@ The recording is kept so you can retry." = "%@。录制文件已保留，你可以稍后重试保存。";
 "Saved to Photos" = "已保存到照片";
 "Rotate the device to landscape to activate mirroring." = "请将手机横向旋转，以启用镜像。";
+"Near Camera keeps the active line just below the camera and controls for better eye contact. Center keeps it in the middle of the screen." = "靠近摄像头会将当前提词行放在摄像头和控制按钮下方，方便保持自然的眼神交流；居中则将文字放在屏幕中央。";
+"Version unknown" = "版本信息未知";
+"Version %@" = "版本 %@";
+"Version %@ (%@)" = "版本 %@（构建号 %@）";
+"The OpenDyslexic font is distributed under the SIL Open Font License 1.1." = "OpenDyslexic 字体依据 SIL Open Font License 1.1 许可协议发布。";

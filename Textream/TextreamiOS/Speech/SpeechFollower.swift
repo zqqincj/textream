@@ -44,11 +44,11 @@ final class SpeechFollower {
         guard mode == .wordTracking else { return true }
         let authorization = await Self.requestAuthorization()
         guard authorization == .authorized else {
-            errorMessage = NSLocalizedString("Speech Recognition access is required for Word Tracking.", comment: "")
+            errorMessage = TextreamStrings.string("Speech Recognition access is required for Word Tracking.", comment: "")
             return false
         }
         guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: localeIdentifier)) else {
-            errorMessage = NSLocalizedString("Speech recognition is not supported for the selected language.", comment: "")
+            errorMessage = TextreamStrings.string("Speech recognition is not supported for the selected language.", comment: "")
             return false
         }
         self.recognizer = recognizer
@@ -148,12 +148,12 @@ final class SpeechFollower {
 
         let activeRecognizer = recognizer ?? SFSpeechRecognizer(locale: Locale(identifier: localeIdentifier))
         guard let activeRecognizer else {
-            fail(NSLocalizedString("Speech recognition is not supported for the selected language.", comment: ""))
+            fail(TextreamStrings.string("Speech recognition is not supported for the selected language.", comment: ""))
             return
         }
         recognizer = activeRecognizer
         guard activeRecognizer.isAvailable else {
-            scheduleRestart(message: NSLocalizedString("Speech recognizer is temporarily unavailable.", comment: ""))
+            scheduleRestart(message: TextreamStrings.string("Speech recognizer is temporarily unavailable.", comment: ""))
             return
         }
 
@@ -240,7 +240,7 @@ final class SpeechFollower {
     private func scheduleRestart(message: String) {
         guard shouldFollow, mode == .wordTracking else { return }
         if retryCount >= 10 {
-            fail(String(format: NSLocalizedString("Speech recognition stopped: %@", comment: ""), message))
+            fail(String(format: TextreamStrings.string("Speech recognition stopped: %@", comment: ""), message))
             return
         }
         retryCount += 1

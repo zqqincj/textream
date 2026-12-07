@@ -171,7 +171,7 @@ struct SavedRecordingsGallery: View {
                 }
                 .frame(width: 32, height: 32)
                 .foregroundStyle(.red)
-                .glassEffect(.regular.interactive(), in: .circle)
+                .background(.ultraThinMaterial, in: Circle())
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
             }
@@ -252,7 +252,7 @@ struct SavedRecordingsGallery: View {
             Text("Allow Photos access to view and manage videos recorded with Textream.")
         } actions: {
             Button("Open Settings") { openSettings() }
-                .buttonStyle(.glassProminent)
+                .buttonStyle(.borderedProminent)
         }
     }
 

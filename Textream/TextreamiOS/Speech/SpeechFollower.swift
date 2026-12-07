@@ -161,10 +161,27 @@ final class SpeechFollower {
         request.shouldReportPartialResults = true
         request.taskHint = .dictation
         let upcoming = String(source.text.dropFirst(matcher.matchStartOffset))
-        let contextualWords = upcoming.split(separator: " ")
-            .map { String($0).lowercased().filter { $0.isLetter || $0.isNumber } }
-            .filter { $0.count >= 5 }
-        request.contextualStrings = Array(Set(contextualWords).prefix(50))
+        let contextualWords: [String]
+        if localeIdentifier.lowercased().replacingOccurrences(of: "_", with: "-").hasPrefix("zh") {
+            let plainText = upcoming.replacingOccurrences(
+                of: "\\[[^\\]]*\\]",
+                with: " ",
+                options: .regularExpression
+            )
+            let characters = Array(plainText.filter { $0.isLetter || $0.isNumber })
+            var phrases: [String] = []
+            for length in [2, 3, 4] where characters.count >= length {
+                for start in stride(from: 0, through: characters.count - length, by: length) {
+                    phrases.append(String(characters[start..<(start + length)]))
+                }
+            }
+            contextualWords = Array(Set(phrases).prefix(50))
+        } else {
+            contextualWords = upcoming.split(separator: " ")
+                .map { String($0).lowercased().filter { $0.isLetter || $0.isNumber } }
+                .filter { $0.count >= 5 }
+        }
+        request.contextualStrings = contextualWords
 
         requestLock.lock()
         recognitionRequest = request

@@ -8,7 +8,7 @@ struct LanguageSuggestionBanner: View {
     let onDismiss: () -> Void
 
     private var currentLocaleName: String {
-        Locale.current.localizedString(forIdentifier: currentLocaleIdentifier)
+        Locale(identifier: "zh-Hans").localizedString(forIdentifier: currentLocaleIdentifier)
             ?? currentLocaleIdentifier
     }
 

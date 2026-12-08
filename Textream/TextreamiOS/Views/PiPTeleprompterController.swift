@@ -62,9 +62,13 @@ private final class TeleprompterPiPContentViewController: AVPictureInPictureVide
         let textLength = textView.textStorage.length
         guard textLength > 0 else { return }
         let characterIndex = min(max(0, utf16Offset), textLength - 1)
+        let glyphRange = textView.layoutManager.glyphRange(
+            forCharacterRange: NSRange(location: characterIndex, length: 1),
+            actualCharacterRange: nil
+        )
         var lineRange = NSRange(location: 0, length: 0)
         let lineRect = textView.layoutManager.lineFragmentRect(
-            forGlyphAt: textView.layoutManager.glyphIndex(for: characterIndex, in: textView.textContainer),
+            forGlyphAt: glyphRange.location,
             effectiveRange: &lineRange
         )
         let lineStart = lineRange.location

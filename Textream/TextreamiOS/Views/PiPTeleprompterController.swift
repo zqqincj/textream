@@ -44,6 +44,9 @@ final class PiPTeleprompterController: NSObject,
     private var shouldStartPictureInPictureAfterFirstFrame = false
     private var pictureInPictureStartRequestedAt: CFTimeInterval?
     private var lastRendererRecoveryAt: CFTimeInterval = 0
+    // Permit one renderer flush while PiP is visible in the background during a system interruption.
+    // If rendering resources remain unavailable, wait for interruption end before retrying.
+    private var attemptedRendererRecoveryDuringInterruption = false
     private var isAudioSessionInterrupted = false
     private var isCaptureSessionInterrupted = false
     private var diagnosticTickCount = 0
@@ -279,6 +282,7 @@ final class PiPTeleprompterController: NSObject,
             return
         }
 
+        attemptedRendererRecoveryDuringInterruption = false
         recoverRendererIfNeeded(force: true)
         // If PiP is still active but its display link was stopped during a
         // transient renderer failure, resume frame production after the
@@ -423,23 +427,34 @@ final class PiPTeleprompterController: NSObject,
     /// system camera app takes control. A failed sample-buffer renderer stays
     /// unable to accept frames until it is flushed back to the unknown state.
     private func recoverRendererIfNeeded(force: Bool = false) {
-        guard !isSystemMediaInterrupted else { return }
+        let interrupted = isSystemMediaInterrupted
+        if interrupted {
+            // A text-only PiP renderer does not need the camera or microphone.
+            // Try one controlled flush while PiP remains onscreen, rather than
+            // waiting for the foreground app to release its capture devices.
+            guard isPictureInPictureActive,
+                  UIApplication.shared.applicationState != .active,
+                  !attemptedRendererRecoveryDuringInterruption else { return }
+        }
+
         let sampleRenderer = sampleBufferLayer.sampleBufferRenderer
         guard sampleRenderer.status == .failed || sampleRenderer.requiresFlushToResumeDecoding else {
             return
         }
 
-        // Avoid repeatedly flushing while iOS still owns the decoder resources.
+        // Avoid repeatedly flushing while iOS still owns the rendering resources.
         let now = CACurrentMediaTime()
         guard force || now - lastRendererRecoveryAt >= 1.0 else { return }
         lastRendererRecoveryAt = now
-        PiPDiagnostics.shared.log("Renderer recovery flush begin; status=\(String(describing: sampleRenderer.status)); ready=\(sampleRenderer.isReadyForMoreMediaData); flushRequired=\(sampleRenderer.requiresFlushToResumeDecoding); error=\(String(describing: sampleRenderer.error))")
+        if interrupted { attemptedRendererRecoveryDuringInterruption = true }
+        let context = interrupted ? "during system interruption" : "after system interruption"
+        PiPDiagnostics.shared.log("Renderer recovery flush begin (\(context)); pipActive=\(isPictureInPictureActive); appState=\(UIApplication.shared.applicationState.rawValue); status=\(String(describing: sampleRenderer.status)); ready=\(sampleRenderer.isReadyForMoreMediaData); flushRequired=\(sampleRenderer.requiresFlushToResumeDecoding); error=\(String(describing: sampleRenderer.error))")
 
         sampleRenderer.flush()
         formatDescription = nil
         frameIndex = 0
         configureTimebase()
-        PiPDiagnostics.shared.log("Renderer recovery flush end; status=\(String(describing: sampleRenderer.status)); ready=\(sampleRenderer.isReadyForMoreMediaData); flushRequired=\(sampleRenderer.requiresFlushToResumeDecoding)")
+        PiPDiagnostics.shared.log("Renderer recovery flush end (\(context)); status=\(String(describing: sampleRenderer.status)); ready=\(sampleRenderer.isReadyForMoreMediaData); flushRequired=\(sampleRenderer.requiresFlushToResumeDecoding)")
     }
 
     private func failPictureInPictureStart(reason: String) {

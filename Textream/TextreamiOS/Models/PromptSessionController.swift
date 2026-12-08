@@ -105,7 +105,7 @@ final class PromptSessionController {
         if usesBackgroundScrollFallback {
             return prompt.characterOffset(forWordProgress: timerWordProgress)
         }
-        switch configuration.followMode {
+        return switch configuration.followMode {
         case .wordTracking:
             speechFollower.recognizedCharacterCount
         case .classic, .voiceActivated:
@@ -120,7 +120,7 @@ final class PromptSessionController {
         if usesBackgroundScrollFallback {
             return timerWordProgress
         }
-        switch configuration.followMode {
+        return switch configuration.followMode {
         case .classic, .voiceActivated:
             timerWordProgress
         case .wordTracking:

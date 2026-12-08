@@ -191,6 +191,38 @@ final class PiPTeleprompterController: NSObject,
             name: AVCaptureSession.interruptionEndedNotification,
             object: nil
         )
+        center.addObserver(
+            self,
+            selector: #selector(applicationWillResignActiveNotification(_:)),
+            name: UIApplication.willResignActiveNotification,
+            object: nil
+        )
+        center.addObserver(
+            self,
+            selector: #selector(applicationDidBecomeActiveNotification(_:)),
+            name: UIApplication.didBecomeActiveNotification,
+            object: nil
+        )
+    }
+
+    @objc nonisolated private func applicationWillResignActiveNotification(_ notification: Notification) {
+        Task { @MainActor [weak self] in
+            self?.logPiPSystemState("application will resign active")
+        }
+    }
+
+    @objc nonisolated private func applicationDidBecomeActiveNotification(_ notification: Notification) {
+        Task { @MainActor [weak self] in
+            self?.logPiPSystemState("application did become active")
+        }
+    }
+
+    private func logPiPSystemState(_ context: String) {
+        let sampleRenderer = sampleBufferLayer.sampleBufferRenderer
+        let controller = pipController
+        PiPDiagnostics.shared.log(
+            "PiP[\\(diagnosticID)] system state [\\(context)]; active=\\(controller?.isPictureInPictureActive ?? false); suspended=\\(controller?.isPictureInPictureSuspended ?? false); possible=\\(controller?.isPictureInPicturePossible ?? false); starting=\\(isStarting); displayLink=\\(displayLink != nil); layer=\\(String(describing: sampleBufferLayer.status)); renderer=\\(String(describing: sampleRenderer.status)); ready=\\(sampleRenderer.isReadyForMoreMediaData); flushRequired=\\(sampleRenderer.requiresFlushToResumeDecoding); error=\\(String(describing: sampleRenderer.error)); frames=\\(frameIndex)"
+        )
     }
 
     @objc nonisolated private func audioSessionInterruptionNotification(_ notification: Notification) {
@@ -297,6 +329,7 @@ final class PiPTeleprompterController: NSObject,
         if now - lastDiagnosticTickAt >= 5 {
             let sampleRenderer = sampleBufferLayer.sampleBufferRenderer
             PiPDiagnostics.shared.log("DisplayLink heartbeat; ticks=\(diagnosticTickCount); enqueuedFrames=\(frameIndex); renderer=\(String(describing: sampleRenderer.status)); ready=\(sampleRenderer.isReadyForMoreMediaData); flushRequired=\(sampleRenderer.requiresFlushToResumeDecoding)")
+            logPiPSystemState("display heartbeat")
             diagnosticTickCount = 0
             lastDiagnosticTickAt = now
         }

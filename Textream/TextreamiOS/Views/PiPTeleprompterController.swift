@@ -22,7 +22,6 @@ final class PiPTeleprompterController: NSObject,
     private(set) var errorMessage: String?
 
     var onPlaybackChanged: ((Bool) -> Void)?
-    var onSkipInterval: ((TimeInterval) -> Void)?
 
     private let displaySize = CGSize(width: 720, height: 405)
     private let frameRate: Int32 = 15
@@ -79,6 +78,9 @@ final class PiPTeleprompterController: NSObject,
         let controller = AVPictureInPictureController(contentSource: source)
         controller.delegate = self
         controller.canStartPictureInPictureAutomaticallyFromInline = false
+        // The PiP window is a live teleprompter stream, not seekable media.
+        // Linear playback removes the system skip/back/forward transport items.
+        controller.requiresLinearPlayback = true
         PiPDiagnostics.shared.log("PiP[\(diagnosticID)] controller configured; requiresLinearPlayback=\(controller.requiresLinearPlayback); autoStart=\(controller.canStartPictureInPictureAutomaticallyFromInline)")
         pipController = controller
     }
@@ -714,25 +716,6 @@ final class PiPTeleprompterController: NSObject,
             )
         }
         return paused
-    }
-
-    func pictureInPictureController(
-        _ pictureInPictureController: AVPictureInPictureController,
-        skipByInterval skipInterval: CMTime,
-        completion completionHandler: @escaping () -> Void
-    ) {
-        let seconds = CMTimeGetSeconds(skipInterval)
-        PiPDiagnostics.shared.log(
-            "PiP[\(diagnosticID)] AVKit skip request; interval=\(seconds); isPlaying=\(isPlaying); \(timebaseDiagnosticState())"
-        )
-        onSkipInterval?(seconds)
-        PiPDiagnostics.shared.log(
-            "PiP[\(diagnosticID)] AVKit skip handler returned; interval=\(seconds); \(timebaseDiagnosticState())"
-        )
-        completionHandler()
-        PiPDiagnostics.shared.log(
-            "PiP[\(diagnosticID)] AVKit skip completion called; interval=\(seconds)"
-        )
     }
 
     func pictureInPictureController(

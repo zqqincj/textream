@@ -95,9 +95,6 @@ final class PromptSessionController {
         pipController.onPlaybackChanged = { [weak self] isPlaying in
             self?.setPromptRunning(isPlaying)
         }
-        pipController.onSkipInterval = { [weak self] interval in
-            self?.skipPrompt(by: interval)
-        }
     }
 
     var effectiveCharacterCount: Int {

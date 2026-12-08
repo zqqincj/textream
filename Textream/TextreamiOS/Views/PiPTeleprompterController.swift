@@ -26,7 +26,8 @@ final class PiPTeleprompterController: NSObject,
 
     private let displaySize = CGSize(width: 720, height: 405)
     private let frameRate: Int32 = 15
-    private let sampleBufferLayer = AVSampleBufferDisplayLayer()
+    private var sampleBufferLayer = AVSampleBufferDisplayLayer()
+    private var isReplacingSampleBufferLayer = false
     private let renderer = PiPTeleprompterRenderer()
     private var pipController: AVPictureInPictureController?
     private weak var hostView: UIView?
@@ -293,7 +294,12 @@ final class PiPTeleprompterController: NSObject,
             PiPDiagnostics.shared.log("PiP playback state invalidated after system interruption; paused=\(!isPlaying)")
         }
 
-        recoverRendererIfNeeded(force: true)
+        let sampleRenderer = sampleBufferLayer.sampleBufferRenderer
+        if sampleRenderer.status == .failed || sampleRenderer.requiresFlushToResumeDecoding {
+            replaceFailedSampleBufferLayerAfterInterruption()
+        } else {
+            recoverRendererIfNeeded(force: true)
+        }
         // If PiP is still active but its display link was stopped during a
         // transient renderer failure, resume frame production after the
         // system has released the camera/audio resources.
@@ -436,15 +442,74 @@ final class PiPTeleprompterController: NSObject,
     /// AVKit may temporarily revoke video-decoder resources when another
     /// system camera app takes control. A failed sample-buffer renderer stays
     /// unable to accept frames until it is flushed back to the unknown state.
+    /// A failed AVSampleBufferDisplayLayer can remain blank even after its
+    /// renderer reports that a flush succeeded. Build a fresh layer and swap
+    /// the active PiP content source once the replacement has a displayable
+    /// frame. AVKit supports changing contentSource during an active PiP
+    /// session when the replacement source is ready for display.
+    private func replaceFailedSampleBufferLayerAfterInterruption() {
+        guard isPictureInPictureActive,
+              !isReplacingSampleBufferLayer,
+              let pipController,
+              let hostView else {
+            PiPDiagnostics.shared.log("PiP layer replacement skipped; active=\(isPictureInPictureActive); replacing=\(isReplacingSampleBufferLayer); hostAvailable=\(hostView != nil)")
+            return
+        }
+
+        isReplacingSampleBufferLayer = true
+        let previousLayer = sampleBufferLayer
+        let replacementLayer = AVSampleBufferDisplayLayer()
+        replacementLayer.videoGravity = .resizeAspect
+        replacementLayer.backgroundColor = UIColor.black.cgColor
+        previousLayer.removeFromSuperlayer()
+        hostView.layer.addSublayer(replacementLayer)
+        replacementLayer.frame = hostView.bounds
+        replacementLayer.contentsScale = UIScreen.main.scale
+
+        sampleBufferLayer = replacementLayer
+        formatDescription = nil
+        frameIndex = 0
+        configureTimebase()
+        PiPDiagnostics.shared.log("PiP replacing failed sample-buffer layer; oldStatus=\(String(describing: previousLayer.sampleBufferRenderer.status)); newStatus=\(String(describing: replacementLayer.sampleBufferRenderer.status))")
+        renderFrame()
+
+        Task { @MainActor [weak self, weak replacementLayer] in
+            let deadline = CACurrentMediaTime() + 4
+            while CACurrentMediaTime() < deadline {
+                guard let self, let replacementLayer,
+                      self.isPictureInPictureActive else {
+                    self?.isReplacingSampleBufferLayer = false
+                    return
+                }
+
+                if replacementLayer.isReadyForDisplay {
+                    let source = AVPictureInPictureController.ContentSource(
+                        sampleBufferDisplayLayer: replacementLayer,
+                        playbackDelegate: self
+                    )
+                    pipController.contentSource = source
+                    pipController.invalidatePlaybackState()
+                    self.isReplacingSampleBufferLayer = false
+                    PiPDiagnostics.shared.log("PiP active content source replaced with fresh sample-buffer layer; readyForDisplay=true; renderer=\(String(describing: replacementLayer.sampleBufferRenderer.status))")
+                    return
+                }
+
+                self.renderFrame()
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+
+            self?.isReplacingSampleBufferLayer = false
+            PiPDiagnostics.shared.log("PiP layer replacement timed out; newReady=\(replacementLayer?.isReadyForDisplay ?? false); renderer=\(String(describing: replacementLayer?.sampleBufferRenderer.status))")
+        }
+    }
+
     private func recoverRendererIfNeeded(force: Bool = false) {
         let interrupted = isSystemMediaInterrupted
         if interrupted {
-            // A text-only PiP renderer does not need the camera or microphone.
-            // Try one controlled flush while PiP remains onscreen, rather than
-            // waiting for the foreground app to release its capture devices.
-            guard isPictureInPictureActive,
-                  UIApplication.shared.applicationState != .active,
-                  !attemptedRendererRecoveryDuringInterruption else { return }
+            // Don't repeatedly flush a renderer while iOS is still handling
+            // the competing camera/audio session. Replace a failed layer only
+            // after all interruption notifications have ended.
+            return
         }
 
         let sampleRenderer = sampleBufferLayer.sampleBufferRenderer
@@ -456,7 +521,7 @@ final class PiPTeleprompterController: NSObject,
         let now = CACurrentMediaTime()
         guard force || now - lastRendererRecoveryAt >= 1.0 else { return }
         lastRendererRecoveryAt = now
-        if interrupted { attemptedRendererRecoveryDuringInterruption = true }
+
         let context = interrupted ? "during system interruption" : "after system interruption"
         PiPDiagnostics.shared.log("Renderer recovery flush begin (\(context)); pipActive=\(isPictureInPictureActive); appState=\(UIApplication.shared.applicationState.rawValue); status=\(String(describing: sampleRenderer.status)); ready=\(sampleRenderer.isReadyForMoreMediaData); flushRequired=\(sampleRenderer.requiresFlushToResumeDecoding); error=\(String(describing: sampleRenderer.error))")
 

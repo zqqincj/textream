@@ -482,7 +482,7 @@ final class PiPTeleprompterController: NSObject,
                     return
                 }
 
-                if replacementLayer.isReadyForDisplay {
+                if replacementLayer.sampleBufferRenderer.status == .rendering, self.frameIndex > 0 {
                     let source = AVPictureInPictureController.ContentSource(
                         sampleBufferDisplayLayer: replacementLayer,
                         playbackDelegate: self
@@ -499,7 +499,7 @@ final class PiPTeleprompterController: NSObject,
             }
 
             self?.isReplacingSampleBufferLayer = false
-            PiPDiagnostics.shared.log("PiP layer replacement timed out; newReady=\(replacementLayer?.isReadyForDisplay ?? false); renderer=\(String(describing: replacementLayer?.sampleBufferRenderer.status))")
+            PiPDiagnostics.shared.log("PiP layer replacement timed out; newReady=\(replacementLayer.map { $0.sampleBufferRenderer.status == .rendering } ?? false); renderer=\(String(describing: replacementLayer?.sampleBufferRenderer.status))")
         }
     }
 

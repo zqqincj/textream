@@ -283,6 +283,16 @@ final class PiPTeleprompterController: NSObject,
         }
 
         attemptedRendererRecoveryDuringInterruption = false
+
+        // Camera.app can make AVKit report a transient playback pause while
+        // it takes the microphone. We deliberately keep the live text stream
+        // playing; refresh AVKit's cached playback state after the interruption
+        // so its PiP presentation resumes instead of remaining visually paused.
+        if isPictureInPictureActive {
+            pipController?.invalidatePlaybackState()
+            PiPDiagnostics.shared.log("PiP playback state invalidated after system interruption; paused=\(!isPlaying)")
+        }
+
         recoverRendererIfNeeded(force: true)
         // If PiP is still active but its display link was stopped during a
         // transient renderer failure, resume frame production after the

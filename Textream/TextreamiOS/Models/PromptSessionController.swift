@@ -76,6 +76,7 @@ final class PromptSessionController {
     @ObservationIgnored private var wasRunningBeforeManualScroll = false
     @ObservationIgnored private var scrollSpeedAtGestureStart: Double
     @ObservationIgnored private var restoreCaptureAfterBackground = false
+    @ObservationIgnored private var backgroundSpeechInputReady = false
 
     init(configuration: PromptSessionConfiguration) {
         self.configuration = configuration
@@ -143,7 +144,11 @@ final class PromptSessionController {
     var canStartPrompt: Bool {
         isPrepared
             && (configuration.followMode != .wordTracking || isSpeechReady)
-            && (!configuration.requiresAudioCapture || captureController.isAudioAvailable)
+            && (
+                !configuration.requiresAudioCapture
+                    || captureController.isAudioAvailable
+                    || (configuration.followMode == .wordTracking && backgroundSpeechInputReady)
+            )
     }
 
     var canAdjustScrollSpeed: Bool {
@@ -387,12 +392,14 @@ final class PromptSessionController {
                 audioAnalysisEnabled: false
             )
             let started = speechFollower.startBackgroundAudioEngineCapture()
-            PiPDiagnostics.shared.log("Background speech audio experiment; engineStarted=\(started); promptRunning=\(isPromptRunning)")
+            backgroundSpeechInputReady = started
+            PiPDiagnostics.shared.log("Background speech audio experiment; engineStarted=\(started); promptRunning=\(isPromptRunning); canStartPrompt=\(canStartPrompt)")
         }
     }
 
     func handleSceneBecameActive() async {
         speechFollower.stopBackgroundAudioEngineCapture()
+        backgroundSpeechInputReady = false
         guard restoreCaptureAfterBackground,
               !pipController.isPictureInPictureActive else { return }
         restoreCaptureAfterBackground = false

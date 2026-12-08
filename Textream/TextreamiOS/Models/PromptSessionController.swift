@@ -75,7 +75,7 @@ final class PromptSessionController {
     @ObservationIgnored private var lastTickTime: TimeInterval?
     @ObservationIgnored private var wasRunningBeforeManualScroll = false
     @ObservationIgnored private var scrollSpeedAtGestureStart: Double
-    @ObservationIgnored private var restoreCameraAfterBackground = false
+    @ObservationIgnored private var restoreCaptureAfterBackground = false
 
     init(configuration: PromptSessionConfiguration) {
         self.configuration = configuration
@@ -375,31 +375,27 @@ final class PromptSessionController {
             return
         }
 
-        // The foreground Camera app takes ownership of the microphone as well
-        // as the camera. Keeping an audio-only AVCaptureSession alive here makes
-        // Textream's PlayAndRecord audio session compete with Camera and can
-        // cause AVKit to pause the PiP sample-buffer presentation. PiP text
-        // rendering does not need microphone capture, so release the capture
-        // session while backgrounded and restore it when PiP ends.
-        if showsCamera {
-            restoreCameraAfterBackground = true
+        // Word tracking needs microphone input even when Textream's own camera
+        // preview is disabled. Release the app's AVCaptureSession before trying
+        // the independent audio-engine path while the system Camera is foregrounded.
+        if configuration.followMode == .wordTracking, isPromptRunning {
+            restoreCaptureAfterBackground = true
+            PiPDiagnostics.shared.log("Background speech handoff requested; ownCameraPreview=\\(showsCamera); captureRunning=\\(captureController.isSessionRunning)")
             _ = await captureController.prepare(
                 cameraEnabled: false,
                 audioEnabled: false,
                 audioAnalysisEnabled: false
             )
-            if configuration.followMode == .wordTracking, isPromptRunning {
-                let started = speechFollower.startBackgroundAudioEngineCapture()
-                PiPDiagnostics.shared.log("Background speech audio experiment; engineStarted=\\(started); promptRunning=\\(isPromptRunning)")
-            }
+            let started = speechFollower.startBackgroundAudioEngineCapture()
+            PiPDiagnostics.shared.log("Background speech audio experiment; engineStarted=\\(started); promptRunning=\\(isPromptRunning)")
         }
     }
 
     func handleSceneBecameActive() async {
         speechFollower.stopBackgroundAudioEngineCapture()
-        guard restoreCameraAfterBackground,
+        guard restoreCaptureAfterBackground,
               !pipController.isPictureInPictureActive else { return }
-        restoreCameraAfterBackground = false
+        restoreCaptureAfterBackground = false
         _ = await captureController.prepare(
             cameraEnabled: showsCamera,
             audioEnabled: configuration.requiresAudioCapture,

@@ -54,6 +54,7 @@ final class PiPTeleprompterController: NSObject,
     private var lastDiagnosticTickAt: CFTimeInterval = 0
     private var lastRendererSnapshot = ""
     private var lastPlaybackPausedQuery: Bool?
+    private var lastTimeRangeDiagnosticAt: CFTimeInterval = 0
 
     override init() {
         super.init()
@@ -223,11 +224,18 @@ final class PiPTeleprompterController: NSObject,
         }
     }
 
+    private func audioSessionDiagnosticState() -> String {
+        let session = AVAudioSession.sharedInstance()
+        let inputs = session.currentRoute.inputs.map { $0.portType.rawValue + ":" + $0.portName }.joined(separator: ",")
+        let outputs = session.currentRoute.outputs.map { $0.portType.rawValue + ":" + $0.portName }.joined(separator: ",")
+        return "audioCategory=\(session.category.rawValue);audioMode=\(session.mode.rawValue);audioOptions=\(session.categoryOptions.rawValue);otherAudio=\(session.isOtherAudioPlaying);secondarySilenced=\(session.secondaryAudioShouldBeSilencedHint);sampleRate=\(session.sampleRate);inputAvailable=\(session.isInputAvailable);inputs=[\(inputs)];outputs=[\(outputs)]"
+    }
+
     private func logPiPSystemState(_ context: String) {
         let sampleRenderer = sampleBufferLayer.sampleBufferRenderer
         let controller = pipController
         PiPDiagnostics.shared.log(
-            "PiP[\(diagnosticID)] system state [\(context)]; active=\(controller?.isPictureInPictureActive ?? false); suspended=\(controller?.isPictureInPictureSuspended ?? false); possible=\(controller?.isPictureInPicturePossible ?? false); requiresLinearPlayback=\(controller?.requiresLinearPlayback ?? false); isPlaying=\(isPlaying); audioInterrupted=\(isAudioSessionInterrupted); captureInterrupted=\(isCaptureSessionInterrupted); starting=\(isStarting); displayLink=\(displayLink != nil); layer=\(String(describing: sampleBufferLayer.status)); renderer=\(String(describing: sampleRenderer.status)); ready=\(sampleRenderer.isReadyForMoreMediaData); flushRequired=\(sampleRenderer.requiresFlushToResumeDecoding); error=\(String(describing: sampleRenderer.error)); frames=\(frameIndex)"
+            "PiP[\(diagnosticID)] system state [\(context)]; active=\(controller?.isPictureInPictureActive ?? false); suspended=\(controller?.isPictureInPictureSuspended ?? false); possible=\(controller?.isPictureInPicturePossible ?? false); requiresLinearPlayback=\(controller?.requiresLinearPlayback ?? false); isPlaying=\(isPlaying); audioInterrupted=\(isAudioSessionInterrupted); captureInterrupted=\(isCaptureSessionInterrupted); starting=\(isStarting); displayLink=\(displayLink != nil); layer=\(String(describing: sampleBufferLayer.status)); renderer=\(String(describing: sampleRenderer.status)); ready=\(sampleRenderer.isReadyForMoreMediaData); flushRequired=\(sampleRenderer.requiresFlushToResumeDecoding); error=\(String(describing: sampleRenderer.error)); frames=\(frameIndex); \(audioSessionDiagnosticState())"
         )
     }
 
@@ -587,7 +595,15 @@ final class PiPTeleprompterController: NSObject,
         _ pictureInPictureController: AVPictureInPictureController
     ) -> CMTimeRange {
         // This is a live sample-buffer stream, not a finite video asset.
-        CMTimeRange(start: .zero, duration: .positiveInfinity)
+        let range = CMTimeRange(start: .zero, duration: .positiveInfinity)
+        let now = CACurrentMediaTime()
+        if now - lastTimeRangeDiagnosticAt >= 2 {
+            lastTimeRangeDiagnosticAt = now
+            PiPDiagnostics.shared.log(
+                "PiP[\(diagnosticID)] AVKit queried playable time range; valid=\(CMTIMERANGE_IS_VALID(range)); start=\(CMTimeGetSeconds(range.start)); duration=\(CMTimeGetSeconds(range.duration)); \(timebaseDiagnosticState()); \(audioSessionDiagnosticState())"
+            )
+        }
+        return range
     }
 
     func pictureInPictureControllerIsPlaybackPaused(

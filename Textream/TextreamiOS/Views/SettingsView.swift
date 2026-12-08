@@ -7,6 +7,8 @@ struct SettingsView: View {
     @Bindable var model: AppModel
     @State private var locales: [Locale] = []
     @State private var microphones: [(uid: String, name: String)] = []
+    @State private var isConfirmingClearDiagnostics = false
+    @State private var diagnosticsCleared = false
 
     var body: some View {
         NavigationStack {
@@ -133,6 +135,11 @@ struct SettingsView: View {
                     ShareLink(item: PiPDiagnostics.shared.fileURL) {
                         Label("Export PiP diagnostic log", systemImage: "square.and.arrow.up")
                     }
+                    Button(role: .destructive) {
+                        isConfirmingClearDiagnostics = true
+                    } label: {
+                        Label("Clear diagnostic log", systemImage: "trash")
+                    }
                     Text("Only system states and errors are recorded. Your script, recognized words, and audio are not included.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -209,6 +216,22 @@ struct SettingsView: View {
                     .padding(.vertical, 6)
                     .multilineTextAlignment(.center)
                 }
+            }
+            .confirmationDialog(
+                "Clear the diagnostic log?",
+                isPresented: $isConfirmingClearDiagnostics,
+                titleVisibility: .visible
+            ) {
+                Button("Clear Log", role: .destructive) {
+                    PiPDiagnostics.shared.clear()
+                    diagnosticsCleared = true
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("This only clears the diagnostic log. Your scripts and settings will not be affected.")
+            }
+            .alert("Diagnostic log cleared", isPresented: $diagnosticsCleared) {
+                Button("OK", role: .cancel) {}
             }
             .navigationTitle("Prompter Settings")
             .navigationBarTitleDisplayMode(.inline)

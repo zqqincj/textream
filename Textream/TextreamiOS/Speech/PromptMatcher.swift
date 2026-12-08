@@ -1,8 +1,10 @@
 import Foundation
 
 struct PromptMatcher {
-    private static let maximumSpokenSkip = 5
-    private static let maximumSourceSkip = 5
+    // Speech recognition can omit short phrases. Keep matching evidence strict,
+    // but allow the confirmed text to catch up to the next spoken phrase.
+    private static let maximumSpokenSkip = 8
+    private static let maximumSourceSkip = 12
     private static let maximumSubstitutionMismatches = 1
 
     private(set) var source: PromptScript

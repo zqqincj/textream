@@ -9,8 +9,9 @@ import SwiftUI
 
 @MainActor
 private final class TeleprompterPiPContentViewController: AVPictureInPictureVideoCallViewController {
-    static let backgroundColor = UIColor(white: 0.18, alpha: 0.82)
+    static let backgroundColor = UIColor(white: 0.48, alpha: 0.38)
     static let readTextColor = UIColor(white: 0.55, alpha: 1)
+    private let backgroundView = UIView()
     private let textView = UITextView()
     private var script = ""
     private var characterOffset = 0
@@ -20,8 +21,12 @@ private final class TeleprompterPiPContentViewController: AVPictureInPictureVide
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = Self.backgroundColor
+        view.backgroundColor = .clear
         view.isOpaque = false
+        backgroundView.backgroundColor = Self.backgroundColor
+        backgroundView.isOpaque = false
+        backgroundView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(backgroundView)
         textView.isEditable = false
         textView.isSelectable = false
         textView.isScrollEnabled = true
@@ -31,13 +36,15 @@ private final class TeleprompterPiPContentViewController: AVPictureInPictureVide
         textView.backgroundColor = .clear
         textView.isOpaque = false
         textView.textContainer.lineFragmentPadding = 0
-        textView.textContainerInset = UIEdgeInsets(top: 20, left: 24, bottom: 20, right: 24)
+        textView.textContainer.lineBreakMode = .byCharWrapping
+        textView.textContainerInset = UIEdgeInsets(top: 16, left: 12, bottom: 16, right: 12)
         view.addSubview(textView)
         applyText()
     }
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        backgroundView.frame = view.bounds
         textView.frame = view.bounds
         textView.layoutManager.ensureLayout(for: textView.textContainer)
     }
@@ -54,7 +61,7 @@ private final class TeleprompterPiPContentViewController: AVPictureInPictureVide
     private func applyText() {
         guard isViewLoaded else { return }
         let previousScript = textView.text
-        let font = UIFont.systemFont(ofSize: max(18, fontSize), weight: .semibold)
+        let font = UIFont.systemFont(ofSize: max(18, fontSize * 0.88), weight: .semibold)
         textView.font = font
         if previousScript != script {
             lastLineStart = -1
@@ -95,8 +102,9 @@ private final class TeleprompterPiPContentViewController: AVPictureInPictureVide
         guard lineStart != lastLineStart else { return }
         lastLineStart = lineStart
         let targetY = max(0, lineRect.minY - textView.textContainerInset.top)
+        let jumpDistance = abs(targetY - textView.contentOffset.y)
         UIView.animate(
-            withDuration: 0.16,
+            withDuration: jumpDistance > textView.bounds.height * 0.55 ? 0.07 : 0.12,
             delay: 0,
             options: [.beginFromCurrentState, .curveEaseOut, .allowUserInteraction]
         ) {
@@ -179,7 +187,7 @@ final class PiPTeleprompterController: NSObject,
         sampleBufferLayer.frame = view.bounds
         sampleBufferLayer.contentsScale = UIScreen.main.scale
 
-        pipContentViewController.view.backgroundColor = TeleprompterPiPContentViewController.backgroundColor
+        pipContentViewController.view.backgroundColor = .clear
         pipContentViewController.view.isOpaque = false
         pipContentViewController.view.frame = CGRect(origin: .zero, size: displaySize)
         pipContentViewController.view.isUserInteractionEnabled = false

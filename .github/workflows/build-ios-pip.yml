@@ -10,6 +10,7 @@ on:
       - '.github/workflows/build-ios-pip.yml'
       - 'Textream/TextreamiOS/Views/PiPTeleprompterController.swift'
       - 'Textream/TextreamiOS/Capture/CaptureController.swift'
+      - 'Textream/TextreamiOS/Speech/SpeechFollower.swift'
       - 'Textream/TextreamiOS/Models/PromptSessionController.swift'
       - 'Textream/TextreamiOS/Models/PiPDiagnostics.swift'
       - 'Textream/TextreamiOS/Views/SettingsView.swift'

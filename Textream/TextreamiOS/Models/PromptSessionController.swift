@@ -388,10 +388,15 @@ final class PromptSessionController {
                 audioEnabled: false,
                 audioAnalysisEnabled: false
             )
+            if configuration.followMode == .wordTracking, isPromptRunning {
+                let started = speechFollower.startBackgroundAudioEngineCapture()
+                PiPDiagnostics.shared.log("Background speech audio experiment; engineStarted=\\(started); promptRunning=\\(isPromptRunning)")
+            }
         }
     }
 
     func handleSceneBecameActive() async {
+        speechFollower.stopBackgroundAudioEngineCapture()
         guard restoreCameraAfterBackground,
               !pipController.isPictureInPictureActive else { return }
         restoreCameraAfterBackground = false

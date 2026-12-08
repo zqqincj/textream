@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - pip-floating
+      - pip-lifecycle-test
     paths:
       - '.github/workflows/build-ios-pip.yml'
       - 'Textream/TextreamiOS/Views/PiPTeleprompterController.swift'

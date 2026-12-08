@@ -583,7 +583,10 @@ final class PiPTeleprompterController: NSObject,
             pendingPlaybackPause = nil
             synchronizeTimebasePlayback(isPlaying: true)
             isPlaying = true
-            PiPDiagnostics.shared.log("PiP[\(diagnosticID)] playback delegate setPlaying=true; active=\(pictureInPictureController.isPictureInPictureActive); suspended=\(pictureInPictureController.isPictureInPictureSuspended); possible=\(pictureInPictureController.isPictureInPicturePossible); requiresLinearPlayback=\(pictureInPictureController.requiresLinearPlayback); renderer=\(String(describing: sampleBufferLayer.sampleBufferRenderer.status))")
+            // Keep AVKit's cached transport state synchronized with the
+            // delegate state after accepting its request to resume playback.
+            pictureInPictureController.invalidatePlaybackState()
+            PiPDiagnostics.shared.log("PiP[\(diagnosticID)] playback delegate setPlaying=true; playback state invalidated; active=\(pictureInPictureController.isPictureInPictureActive); suspended=\(pictureInPictureController.isPictureInPictureSuspended); possible=\(pictureInPictureController.isPictureInPicturePossible); requiresLinearPlayback=\(pictureInPictureController.requiresLinearPlayback); renderer=\(String(describing: sampleBufferLayer.sampleBufferRenderer.status))")
             onPlaybackChanged?(true)
             return
         }
@@ -604,7 +607,10 @@ final class PiPTeleprompterController: NSObject,
             }
             self.synchronizeTimebasePlayback(isPlaying: false)
             self.isPlaying = false
-            PiPDiagnostics.shared.log("PiP[\(self.diagnosticID)] playback pause confirmed")
+            // AVKit asks this delegate for the updated paused state when the
+            // cached playback state is invalidated.
+            self.pipController?.invalidatePlaybackState()
+            PiPDiagnostics.shared.log("PiP[\(self.diagnosticID)] playback pause confirmed; playback state invalidated")
             self.onPlaybackChanged?(false)
         }
     }

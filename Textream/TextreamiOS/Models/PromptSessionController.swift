@@ -77,6 +77,7 @@ final class PromptSessionController {
     @ObservationIgnored private var scrollSpeedAtGestureStart: Double
     @ObservationIgnored private var restoreCaptureAfterBackground = false
     @ObservationIgnored private var backgroundSpeechInputReady = false
+    @ObservationIgnored private var usesBackgroundScrollFallback = false
 
     init(configuration: PromptSessionConfiguration) {
         self.configuration = configuration
@@ -101,6 +102,9 @@ final class PromptSessionController {
     }
 
     var effectiveCharacterCount: Int {
+        if usesBackgroundScrollFallback {
+            return prompt.characterOffset(forWordProgress: timerWordProgress)
+        }
         switch configuration.followMode {
         case .wordTracking:
             speechFollower.recognizedCharacterCount
@@ -113,6 +117,9 @@ final class PromptSessionController {
     /// Keeping this value fractional is important: a character offset only
     /// changes in integer steps and cannot drive a genuinely smooth scroll.
     var continuousWordProgress: Double? {
+        if usesBackgroundScrollFallback {
+            return timerWordProgress
+        }
         switch configuration.followMode {
         case .classic, .voiceActivated:
             timerWordProgress
@@ -255,6 +262,15 @@ final class PromptSessionController {
     func skipPrompt(by interval: TimeInterval) {
         switch configuration.followMode {
         case .wordTracking:
+            if usesBackgroundScrollFallback {
+                let target = min(
+                    Double(prompt.words.count),
+                    max(0, timerWordProgress + interval * scrollSpeed)
+                )
+                timerWordProgress = target
+                updatePictureInPictureProgress()
+                return
+            }
             let scalars = prompt.text.unicodeScalars
             let hanCount = scalars.filter {
                 (0x3400...0x4DBF).contains($0.value)
@@ -340,7 +356,11 @@ final class PromptSessionController {
         let clamped = max(0, min(characterOffset, prompt.characterCount))
         switch configuration.followMode {
         case .wordTracking:
-            speechFollower.jump(to: clamped)
+            if usesBackgroundScrollFallback {
+                timerWordProgress = prompt.wordProgress(forCharacterOffset: clamped)
+            } else {
+                speechFollower.jump(to: clamped)
+            }
         case .classic, .voiceActivated:
             timerWordProgress = prompt.wordProgress(forCharacterOffset: clamped)
         }
@@ -394,9 +414,6 @@ final class PromptSessionController {
         // the independent audio-engine path while the system Camera is foregrounded.
         if configuration.followMode == .wordTracking, isPromptRunning {
             let keepPiPPlaying = pipController.isPictureInPictureActive || pipController.isStarting
-            if keepPiPPlaying {
-                pipController.setBackgroundAudioCaptureActive(true)
-            }
             restoreCaptureAfterBackground = true
             PiPDiagnostics.shared.log("Background speech handoff requested; ownCameraPreview=\(showsCamera); captureRunning=\(captureController.isSessionRunning)")
             _ = await captureController.prepare(
@@ -404,12 +421,25 @@ final class PromptSessionController {
                 audioEnabled: false,
                 audioAnalysisEnabled: false
             )
-            let started = speechFollower.startBackgroundAudioEngineCapture()
-            backgroundSpeechInputReady = started
-            if !started, keepPiPPlaying {
+            if keepPiPPlaying {
+                // The foreground Camera app owns the camera and microphone.
+                // Do not start a second AVAudioEngine here: changing the audio
+                // session to Measurement makes AVKit dim and restrict PiP.
+                timerWordProgress = prompt.wordProgress(
+                    forCharacterOffset: speechFollower.recognizedCharacterCount
+                )
+                usesBackgroundScrollFallback = true
+                speechFollower.pause()
+                backgroundSpeechInputReady = false
                 pipController.setBackgroundAudioCaptureActive(false)
+                PiPDiagnostics.shared.log(
+                    "PiP external-camera mode; background speech disabled; timer fallback active"
+                )
+            } else {
+                let started = speechFollower.startBackgroundAudioEngineCapture()
+                backgroundSpeechInputReady = started
             }
-            PiPDiagnostics.shared.log("Background speech audio experiment; engineStarted=\(started); promptRunning=\(isPromptRunning); canStartPrompt=\(canStartPrompt)")
+            PiPDiagnostics.shared.log("Background speech audio experiment; engineStarted=\(backgroundSpeechInputReady); promptRunning=\(isPromptRunning); canStartPrompt=\(canStartPrompt)")
         }
     }
 
@@ -417,6 +447,8 @@ final class PromptSessionController {
         speechFollower.stopBackgroundAudioEngineCapture()
         pipController.setBackgroundAudioCaptureActive(false)
         backgroundSpeechInputReady = false
+        let wasUsingBackgroundScrollFallback = usesBackgroundScrollFallback
+        usesBackgroundScrollFallback = false
         guard restoreCaptureAfterBackground,
               !pipController.isPictureInPictureActive else { return }
         restoreCaptureAfterBackground = false
@@ -425,6 +457,9 @@ final class PromptSessionController {
             audioEnabled: configuration.requiresAudioCapture,
             audioAnalysisEnabled: configuration.audioAnalysisEnabled
         )
+        if wasUsingBackgroundScrollFallback, isPromptRunning {
+            speechFollower.resume()
+        }
     }
 
     func finish() async {
@@ -455,7 +490,9 @@ final class PromptSessionController {
         case .classic:
             break
         case .wordTracking, .voiceActivated:
-            if speechFollower.isListening {
+            if usesBackgroundScrollFallback {
+                break
+            } else if speechFollower.isListening {
                 speechFollower.resume()
             } else {
                 speechFollower.start()
@@ -502,7 +539,12 @@ final class PromptSessionController {
                 )
             }
         case .wordTracking:
-            break
+            if usesBackgroundScrollFallback {
+                timerWordProgress = min(
+                    Double(prompt.words.count),
+                    timerWordProgress + scrollSpeed * elapsed
+                )
+            }
         }
         updatePictureInPictureProgress()
     }

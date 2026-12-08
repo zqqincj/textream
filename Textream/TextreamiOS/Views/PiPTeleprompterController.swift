@@ -318,6 +318,31 @@ final class PiPTeleprompterController: NSObject,
         }
     }
 
+    private func synchronizeTimebasePlayback(isPlaying: Bool) {
+        guard let timebase else {
+            PiPDiagnostics.shared.log("PiP[\(diagnosticID)] cannot synchronize playback; timebase=nil")
+            return
+        }
+
+        if isPlaying {
+            // The display link continues producing live frames while PiP is
+            // paused. Rebase to the next frame before resuming so queued
+            // timestamps from the paused interval don't leave the renderer
+            // waiting for an old timeline.
+            let nextFrameTime = CMTime(value: Int64(frameIndex), timescale: frameRate)
+            let timeStatus = CMTimebaseSetTime(timebase, time: nextFrameTime)
+            let rateStatus = CMTimebaseSetRate(timebase, rate: 1.0)
+            PiPDiagnostics.shared.log(
+                "PiP[\(diagnosticID)] timebase resumed; frameIndex=\(frameIndex); timeStatus=\(timeStatus); rateStatus=\(rateStatus); \(timebaseDiagnosticState())"
+            )
+        } else {
+            let rateStatus = CMTimebaseSetRate(timebase, rate: 0.0)
+            PiPDiagnostics.shared.log(
+                "PiP[\(diagnosticID)] timebase paused; rateStatus=\(rateStatus); \(timebaseDiagnosticState())"
+            )
+        }
+    }
+
     private func timebaseDiagnosticState() -> String {
         guard let timebase else { return "timebase=nil" }
         let currentTime = CMTimebaseGetTime(timebase)
@@ -565,6 +590,7 @@ final class PiPTeleprompterController: NSObject,
         if playing {
             pendingPlaybackPause?.cancel()
             pendingPlaybackPause = nil
+            synchronizeTimebasePlayback(isPlaying: true)
             isPlaying = true
             PiPDiagnostics.shared.log("PiP[\(diagnosticID)] playback delegate setPlaying=true; active=\(pictureInPictureController.isPictureInPictureActive); suspended=\(pictureInPictureController.isPictureInPictureSuspended); possible=\(pictureInPictureController.isPictureInPicturePossible); requiresLinearPlayback=\(pictureInPictureController.requiresLinearPlayback); renderer=\(String(describing: sampleBufferLayer.sampleBufferRenderer.status))")
             onPlaybackChanged?(true)
@@ -585,6 +611,7 @@ final class PiPTeleprompterController: NSObject,
                 PiPDiagnostics.shared.log("PiP[\(self.diagnosticID)] ignored transient pause during system interruption")
                 return
             }
+            self.synchronizeTimebasePlayback(isPlaying: false)
             self.isPlaying = false
             PiPDiagnostics.shared.log("PiP[\(self.diagnosticID)] playback pause confirmed")
             self.onPlaybackChanged?(false)

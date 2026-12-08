@@ -14,6 +14,9 @@ on:
       - 'Textream/TextreamiOS/Models/PromptSessionController.swift'
       - 'Textream/TextreamiOS/Models/PiPDiagnostics.swift'
       - 'Textream/TextreamiOS/Views/SettingsView.swift'
+      - 'Textream/TextreamiOS/Speech/PromptMatcher.swift'
+      - 'Textream/TextreamiOS/Speech/SpeechTextAlignment.swift'
+      - 'Textream/TextreamiOS/Speech/SpeechFollower.swift'
 
 permissions:
   contents: read
@@ -45,6 +48,7 @@ jobs:
             -derivedDataPath build/DerivedData \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
+            CURRENT_PROJECT_VERSION=${{ github.run_id }} \
             build 2>&1 | tee build-ios.log
 
       - name: Package unsigned IPA

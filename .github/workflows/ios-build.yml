@@ -43,6 +43,7 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/TextreamDerivedData" \
             IPHONEOS_DEPLOYMENT_TARGET=17.0 \
             CODE_SIGNING_ALLOWED=NO \
+            CURRENT_PROJECT_VERSION=${{ github.run_id }} \
             build | tee "$RUNNER_TEMP/xcodebuild.log"
 
       - name: Package unsigned IPA

@@ -9,6 +9,8 @@ import SwiftUI
 
 @MainActor
 private final class TeleprompterPiPContentViewController: AVPictureInPictureVideoCallViewController {
+    static let backgroundColor = UIColor(white: 0.18, alpha: 0.82)
+    static let readTextColor = UIColor(white: 0.55, alpha: 1)
     private let textView = UITextView()
     private var script = ""
     private var characterOffset = 0
@@ -18,7 +20,8 @@ private final class TeleprompterPiPContentViewController: AVPictureInPictureVide
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = UIColor(red: 0.07, green: 0.085, blue: 0.13, alpha: 1)
+        view.backgroundColor = Self.backgroundColor
+        view.isOpaque = false
         textView.isEditable = false
         textView.isSelectable = false
         textView.isScrollEnabled = true
@@ -26,6 +29,7 @@ private final class TeleprompterPiPContentViewController: AVPictureInPictureVide
         textView.showsVerticalScrollIndicator = false
         textView.showsHorizontalScrollIndicator = false
         textView.backgroundColor = .clear
+        textView.isOpaque = false
         textView.textContainer.lineFragmentPadding = 0
         textView.textContainerInset = UIEdgeInsets(top: 20, left: 24, bottom: 20, right: 24)
         view.addSubview(textView)
@@ -50,15 +54,31 @@ private final class TeleprompterPiPContentViewController: AVPictureInPictureVide
     private func applyText() {
         guard isViewLoaded else { return }
         let previousScript = textView.text
-        textView.font = .systemFont(ofSize: max(18, fontSize), weight: .semibold)
-        textView.textColor = textColor
+        let font = UIFont.systemFont(ofSize: max(18, fontSize), weight: .semibold)
+        textView.font = font
         if previousScript != script {
-            textView.text = script
             lastLineStart = -1
         }
+        let attributedText = NSMutableAttributedString(
+            string: script,
+            attributes: [
+                .font: font,
+                .foregroundColor: textColor
+            ]
+        )
+        let clampedCharacterOffset = max(0, min(characterOffset, Array(script).count))
+        let readUTF16Length = String(Array(script).prefix(clampedCharacterOffset)).utf16.count
+        if readUTF16Length > 0 {
+            attributedText.addAttribute(
+                .foregroundColor,
+                value: Self.readTextColor,
+                range: NSRange(location: 0, length: min(readUTF16Length, attributedText.length))
+            )
+        }
+        textView.attributedText = attributedText
         textView.layoutManager.ensureLayout(for: textView.textContainer)
 
-        let utf16Offset = String(Array(script).prefix(max(0, min(characterOffset, Array(script).count)))).utf16.count
+        let utf16Offset = readUTF16Length
         let textLength = textView.textStorage.length
         guard textLength > 0 else { return }
         let characterIndex = min(max(0, utf16Offset), textLength - 1)
@@ -142,7 +162,7 @@ final class PiPTeleprompterController: NSObject,
     override init() {
         super.init()
         sampleBufferLayer.videoGravity = .resizeAspect
-        sampleBufferLayer.backgroundColor = UIColor(red: 0.07, green: 0.085, blue: 0.13, alpha: 1).cgColor
+        sampleBufferLayer.backgroundColor = TeleprompterPiPContentViewController.backgroundColor.cgColor
         configureTimebase()
         installSystemInterruptionObservers()
     }
@@ -159,7 +179,8 @@ final class PiPTeleprompterController: NSObject,
         sampleBufferLayer.frame = view.bounds
         sampleBufferLayer.contentsScale = UIScreen.main.scale
 
-        pipContentViewController.view.backgroundColor = UIColor(red: 0.07, green: 0.085, blue: 0.13, alpha: 1)
+        pipContentViewController.view.backgroundColor = TeleprompterPiPContentViewController.backgroundColor
+        pipContentViewController.view.isOpaque = false
         pipContentViewController.view.frame = CGRect(origin: .zero, size: displaySize)
         pipContentViewController.view.isUserInteractionEnabled = false
         if pipController == nil, Self.isSupported {
@@ -622,7 +643,7 @@ final class PiPTeleprompterController: NSObject,
         let previousLayer = sampleBufferLayer
         let replacementLayer = AVSampleBufferDisplayLayer()
         replacementLayer.videoGravity = .resizeAspect
-        replacementLayer.backgroundColor = UIColor(red: 0.07, green: 0.085, blue: 0.13, alpha: 1).cgColor
+        replacementLayer.backgroundColor = TeleprompterPiPContentViewController.backgroundColor.cgColor
         previousLayer.removeFromSuperlayer()
         hostView.layer.addSublayer(replacementLayer)
         replacementLayer.frame = hostView.bounds
@@ -833,7 +854,7 @@ private final class PiPTeleprompterRenderer {
         let canvas = CGRect(x: 0, y: 0, width: width, height: height)
         // Keep the PiP prompt readable beneath AVKit's temporary control
         // overlay dimming, especially while the camera owns the foreground.
-        context.setFillColor(UIColor(red: 0.07, green: 0.085, blue: 0.13, alpha: 1).cgColor)
+        context.setFillColor(TeleprompterPiPContentViewController.backgroundColor.cgColor)
         context.fill(canvas)
 
         let paragraph = NSMutableParagraphStyle()

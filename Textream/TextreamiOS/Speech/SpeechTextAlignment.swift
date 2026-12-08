@@ -54,9 +54,11 @@ enum SpeechTextAlignment {
         candidate: Int,
         confirmed: Bool
     ) -> Bool {
-        let bothProgressed = min(characterResult, wordResult) > 0
+        let bothProgressed = characterResult > 0 && wordResult > 0
         let skippedAnnotation = candidate > rawCandidate
-        let smallStep = candidate - current <= 15
-        return bothProgressed || skippedAnnotation || confirmed || smallStep
+        // A short candidate is not sufficient evidence on its own: ambient
+        // music or unrelated speech can make one matcher appear to progress.
+        // Require agreement from both matchers or the same candidate twice.
+        return bothProgressed || skippedAnnotation || confirmed
     }
 }

@@ -17,6 +17,12 @@ final class PiPDiagnostics: @unchecked Sendable {
         log("Diagnostics initialized")
     }
 
+    func clear() {
+        lock.lock()
+        defer { lock.unlock() }
+        try? Data().write(to: fileURL, options: .atomic)
+    }
+
     func log(_ message: String) {
         lock.lock()
         defer { lock.unlock() }

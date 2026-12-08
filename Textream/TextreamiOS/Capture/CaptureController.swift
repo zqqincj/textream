@@ -937,8 +937,11 @@ final class CaptureController: NSObject, AVCaptureAudioDataOutputSampleBufferDel
                 let info = notification.userInfo ?? [:]
                 let type = String(describing: info[AVAudioSessionInterruptionTypeKey])
                 let options = String(describing: info[AVAudioSessionInterruptionOptionKey])
+                let reason = String(describing: info[AVAudioSessionInterruptionReasonKey])
+                let wasSuspended = String(describing: info[AVAudioSessionInterruptionWasSuspendedKey])
                 let audio = AVAudioSession.sharedInstance()
-                PiPDiagnostics.shared.log("AVAudioSession interruption; type=\(type); options=\(options); category=\(audio.category.rawValue); mode=\(audio.mode.rawValue)")
+                let inputs = audio.currentRoute.inputs.map { "\($0.portType.rawValue):\($0.portName)" }.joined(separator: ",")
+                PiPDiagnostics.shared.log("AVAudioSession interruption; type=\(type); options=\(options); reason=\(reason); wasSuspended=\(wasSuspended); category=\(audio.category.rawValue); mode=\(audio.mode.rawValue); sampleRate=\(audio.sampleRate); inputAvailable=\(audio.isInputAvailable); inputs=[\(inputs)]")
             }
         )
         notificationTokens.append(
@@ -946,9 +949,15 @@ final class CaptureController: NSObject, AVCaptureAudioDataOutputSampleBufferDel
                 forName: AVCaptureSession.wasInterruptedNotification,
                 object: session,
                 queue: nil
-            ) { [weak self] _ in
-                PiPDiagnostics.shared.log("AVCaptureSession wasInterrupted")
-                Task { @MainActor [weak self] in self?.isInterrupted = true }
+            ) { [weak self] notification in
+                let reason = String(describing: notification.userInfo?[AVCaptureSessionInterruptionReasonKey])
+                PiPDiagnostics.shared.log("AVCaptureSession wasInterrupted; reason=\(reason)")
+                Task { @MainActor [weak self] in
+                    guard let self else { return }
+                    self.isInterrupted = true
+                    let audio = AVAudioSession.sharedInstance()
+                    PiPDiagnostics.shared.log("Capture interruption state; running=\(self.session.isRunning); audioAvailable=\(self.isAudioAvailable); speechListening=\(self.speechFollower?.isListening ?? false); audioCategory=\(audio.category.rawValue); audioMode=\(audio.mode.rawValue); inputAvailable=\(audio.isInputAvailable)")
+                }
             }
         )
         notificationTokens.append(
@@ -961,6 +970,8 @@ final class CaptureController: NSObject, AVCaptureAudioDataOutputSampleBufferDel
                 Task { @MainActor [weak self] in
                     guard let self else { return }
                     self.isInterrupted = false
+                    let audio = AVAudioSession.sharedInstance()
+                    PiPDiagnostics.shared.log("Capture interruption ended state; running=\(self.session.isRunning); audioAvailable=\(self.isAudioAvailable); speechListening=\(self.speechFollower?.isListening ?? false); audioCategory=\(audio.category.rawValue); audioMode=\(audio.mode.rawValue); inputAvailable=\(audio.isInputAvailable)")
                     self.speechFollower?.captureInterruptionEnded()
                 }
             }

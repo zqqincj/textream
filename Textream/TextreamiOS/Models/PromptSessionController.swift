@@ -375,14 +375,18 @@ final class PromptSessionController {
             return
         }
 
-        // iOS does not allow an active camera capture session to continue as a
-        // background camera. Keep the microphone path alive for voice-follow.
+        // The foreground Camera app takes ownership of the microphone as well
+        // as the camera. Keeping an audio-only AVCaptureSession alive here makes
+        // Textream's PlayAndRecord audio session compete with Camera and can
+        // cause AVKit to pause the PiP sample-buffer presentation. PiP text
+        // rendering does not need microphone capture, so release the capture
+        // session while backgrounded and restore it when PiP ends.
         if showsCamera {
             restoreCameraAfterBackground = true
             _ = await captureController.prepare(
                 cameraEnabled: false,
-                audioEnabled: configuration.requiresAudioCapture,
-                audioAnalysisEnabled: configuration.audioAnalysisEnabled
+                audioEnabled: false,
+                audioAnalysisEnabled: false
             )
         }
     }

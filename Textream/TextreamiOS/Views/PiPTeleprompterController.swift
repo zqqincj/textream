@@ -8,10 +8,53 @@ import UIKit
 import SwiftUI
 
 @MainActor
+private final class TeleprompterPiPContentViewController: AVPictureInPictureVideoCallViewController {
+    private let textLabel = UILabel()
+    private var script = ""
+    private var characterOffset = 0
+    private var fontSize: CGFloat = 34
+    private var textColor: UIColor = .white
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = UIColor(red: 0.07, green: 0.085, blue: 0.13, alpha: 1)
+        textLabel.numberOfLines = 0
+        textLabel.lineBreakMode = .byWordWrapping
+        textLabel.textAlignment = .left
+        textLabel.adjustsFontSizeToFitWidth = false
+        view.addSubview(textLabel)
+        applyText()
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        textLabel.frame = view.bounds.insetBy(dx: 24, dy: 20)
+    }
+
+    func update(script: String, characterOffset: Int, fontSize: CGFloat, textColor: UIColor) {
+        self.script = script
+        self.characterOffset = characterOffset
+        self.fontSize = fontSize
+        self.textColor = textColor
+        loadViewIfNeeded()
+        applyText()
+    }
+
+    private func applyText() {
+        guard isViewLoaded else { return }
+        let characters = Array(script)
+        let offset = max(0, min(characterOffset, characters.count))
+        textLabel.text = String(characters.dropFirst(offset))
+        textLabel.font = .systemFont(ofSize: max(18, fontSize), weight: .semibold)
+        textLabel.textColor = textColor
+        textLabel.frame = view.bounds.insetBy(dx: 24, dy: 20)
+    }
+}
+
+@MainActor
 @Observable
 final class PiPTeleprompterController: NSObject,
-    @preconcurrency AVPictureInPictureControllerDelegate,
-    @preconcurrency AVPictureInPictureSampleBufferPlaybackDelegate
+    @preconcurrency AVPictureInPictureControllerDelegate
 {
     static var isSupported: Bool {
         AVPictureInPictureController.isPictureInPictureSupported()
@@ -26,6 +69,7 @@ final class PiPTeleprompterController: NSObject,
     private var sampleBufferLayer = AVSampleBufferDisplayLayer()
     private var isReplacingSampleBufferLayer = false
     private let renderer = PiPTeleprompterRenderer()
+    private let pipContentViewController = TeleprompterPiPContentViewController()
     private var pipController: AVPictureInPictureController?
     private weak var hostView: UIView?
     private var displayLink: CADisplayLink?
@@ -67,20 +111,6 @@ final class PiPTeleprompterController: NSObject,
         sampleBufferLayer.backgroundColor = UIColor(red: 0.07, green: 0.085, blue: 0.13, alpha: 1).cgColor
         configureTimebase()
         installSystemInterruptionObservers()
-
-        guard Self.isSupported else { return }
-        let source = AVPictureInPictureController.ContentSource(
-            sampleBufferDisplayLayer: sampleBufferLayer,
-            playbackDelegate: self
-        )
-        let controller = AVPictureInPictureController(contentSource: source)
-        controller.delegate = self
-        controller.canStartPictureInPictureAutomaticallyFromInline = false
-        // The PiP window is a live teleprompter stream, not seekable media.
-        // Linear playback removes the system skip/back/forward transport items.
-        controller.requiresLinearPlayback = true
-        PiPDiagnostics.shared.log("PiP[\(diagnosticID)] controller configured; requiresLinearPlayback=\(controller.requiresLinearPlayback); autoStart=\(controller.canStartPictureInPictureAutomaticallyFromInline)")
-        pipController = controller
     }
 
     func attach(to view: UIView) {
@@ -94,6 +124,21 @@ final class PiPTeleprompterController: NSObject,
         }
         sampleBufferLayer.frame = view.bounds
         sampleBufferLayer.contentsScale = UIScreen.main.scale
+
+        pipContentViewController.view.backgroundColor = UIColor(red: 0.07, green: 0.085, blue: 0.13, alpha: 1)
+        pipContentViewController.view.frame = CGRect(origin: .zero, size: displaySize)
+        pipContentViewController.view.isUserInteractionEnabled = false
+        if pipController == nil, Self.isSupported {
+            let source = AVPictureInPictureController.ContentSource(
+                activeVideoCallSourceView: view,
+                contentViewController: pipContentViewController
+            )
+            let controller = AVPictureInPictureController(contentSource: source)
+            controller.delegate = self
+            controller.canStartPictureInPictureAutomaticallyFromInline = false
+            pipController = controller
+            PiPDiagnostics.shared.log("PiP[\(diagnosticID)] direct text content source configured; playback delegate absent")
+        }
     }
 
     func update(
@@ -102,7 +147,7 @@ final class PiPTeleprompterController: NSObject,
         fontSize: CGFloat,
         textColor: UIColor
     ) {
-        renderer.update(
+        pipContentViewController.update(
             script: script,
             characterOffset: characterOffset,
             fontSize: fontSize,
@@ -111,8 +156,7 @@ final class PiPTeleprompterController: NSObject,
     }
 
     func start() {
-        let sampleRenderer = sampleBufferLayer.sampleBufferRenderer
-        PiPDiagnostics.shared.log("PiP[\(diagnosticID)] start requested; supported=\(Self.isSupported); status=\(String(describing: sampleRenderer.status)); ready=\(sampleRenderer.isReadyForMoreMediaData); active=\(isPictureInPictureActive); starting=\(isStarting)")
+        PiPDiagnostics.shared.log("PiP[\(diagnosticID)] direct text PiP start requested; supported=\(Self.isSupported); active=\(isPictureInPictureActive); starting=\(isStarting)")
         guard !isShuttingDown, Self.isSupported, pipController != nil,
               let hostView, hostView.window != nil,
               hostView.bounds.width > 0, hostView.bounds.height > 0 else {
@@ -123,17 +167,9 @@ final class PiPTeleprompterController: NSObject,
 
         errorMessage = nil
         isStarting = true
-        shouldStartPictureInPictureAfterFirstFrame = true
-        pictureInPictureStartRequestedAt = CACurrentMediaTime()
-        frameIndex = 0
-        sampleBufferLayer.sampleBufferRenderer.flush()
-        formatDescription = nil
-        // Frame timestamps restart at zero for each PiP session. Recreate the
-        // timebase at the same point so the first frames are not treated as
-        // already expired after the controller has been alive for a while.
-        configureTimebase()
-        startDisplayLink()
-        renderFrame()
+        pipContentViewController.loadViewIfNeeded()
+        pipController?.startPictureInPicture()
+        hasPendingAVKitStart = true
     }
 
     func setPlaybackState(isPlaying: Bool) {
@@ -576,13 +612,12 @@ final class PiPTeleprompterController: NSObject,
 
                 if replacementLayer.sampleBufferRenderer.status == .rendering, self.frameIndex > 0 {
                     let source = AVPictureInPictureController.ContentSource(
-                        sampleBufferDisplayLayer: replacementLayer,
-                        playbackDelegate: self
+                        activeVideoCallSourceView: hostView,
+                        contentViewController: self.pipContentViewController
                     )
                     pipController.contentSource = source
-                    pipController.invalidatePlaybackState()
                     self.isReplacingSampleBufferLayer = false
-                    PiPDiagnostics.shared.log("PiP active content source replaced with fresh sample-buffer layer; readyForDisplay=true; renderer=\(String(describing: replacementLayer.sampleBufferRenderer.status))")
+                    PiPDiagnostics.shared.log("PiP direct text content source restored after renderer recovery")
                     return
                 }
 
@@ -635,107 +670,10 @@ final class PiPTeleprompterController: NSObject,
 
     func pictureInPictureController(
         _ pictureInPictureController: AVPictureInPictureController,
-        setPlaying playing: Bool
-    ) {
-        if playing {
-            pendingPlaybackPause?.cancel()
-            pendingPlaybackPause = nil
-            synchronizeTimebasePlayback(isPlaying: true)
-            isPlaying = true
-            // Keep AVKit's cached transport state synchronized with the
-            // delegate state after accepting its request to resume playback.
-            pictureInPictureController.invalidatePlaybackState()
-            PiPDiagnostics.shared.log("PiP[\(diagnosticID)] playback delegate setPlaying=true; playback state invalidated; active=\(pictureInPictureController.isPictureInPictureActive); suspended=\(pictureInPictureController.isPictureInPictureSuspended); possible=\(pictureInPictureController.isPictureInPicturePossible); requiresLinearPlayback=\(pictureInPictureController.requiresLinearPlayback); renderer=\(String(describing: sampleBufferLayer.sampleBufferRenderer.status))")
-            return
-        }
-
-        if (captureReconfigurationDepth > 0 && keepPlayingAfterCaptureReconfiguration)
-            || ((isBackgroundAudioCaptureActive || isCameraCaptureActive)
-                && UIApplication.shared.applicationState != .active) {
-            pendingPlaybackPause?.cancel()
-            pendingPlaybackPause = nil
-            synchronizeTimebasePlayback(isPlaying: true)
-            isPlaying = true
-            pictureInPictureController.invalidatePlaybackState()
-            PiPDiagnostics.shared.log(
-                "PiP[\(diagnosticID)] ignored transient pause during capture/audio handoff; playback state invalidated"
-            )
-            return
-        }
-
-        // iOS can report a transient PiP pause while another app (notably
-        // Camera) interrupts this app's audio/capture session. Give the
-        // interruption notifications time to arrive before treating it as
-        // an intentional user pause.
-        pendingPlaybackPause?.cancel()
-        PiPDiagnostics.shared.log("PiP[\(diagnosticID)] playback delegate setPlaying=false; awaiting interruption check; active=\(pictureInPictureController.isPictureInPictureActive); suspended=\(pictureInPictureController.isPictureInPictureSuspended); possible=\(pictureInPictureController.isPictureInPicturePossible); requiresLinearPlayback=\(pictureInPictureController.requiresLinearPlayback); audioInterrupted=\(isAudioSessionInterrupted); captureInterrupted=\(isCaptureSessionInterrupted); renderer=\(String(describing: sampleBufferLayer.sampleBufferRenderer.status))")
-        pendingPlaybackPause = Task { @MainActor [weak self] in
-            try? await Task.sleep(nanoseconds: 350_000_000)
-            guard let self, !Task.isCancelled else { return }
-            self.pendingPlaybackPause = nil
-            guard !self.isSystemMediaInterrupted else {
-                PiPDiagnostics.shared.log("PiP[\(self.diagnosticID)] ignored transient pause during system interruption")
-                return
-            }
-            self.synchronizeTimebasePlayback(isPlaying: false)
-            self.isPlaying = false
-            // AVKit asks this delegate for the updated paused state when the
-            // cached playback state is invalidated.
-            self.pipController?.invalidatePlaybackState()
-            PiPDiagnostics.shared.log("PiP[\(self.diagnosticID)] playback pause confirmed; playback state invalidated")
-        }
-    }
-
-    func pictureInPictureControllerTimeRangeForPlayback(
-        _ pictureInPictureController: AVPictureInPictureController
-    ) -> CMTimeRange {
-        // This is a live sample-buffer stream, not a finite video asset.
-        let range = CMTimeRange(start: .zero, duration: .positiveInfinity)
-        let now = CACurrentMediaTime()
-        if now - lastTimeRangeDiagnosticAt >= 2 {
-            lastTimeRangeDiagnosticAt = now
-            PiPDiagnostics.shared.log(
-                "PiP[\(diagnosticID)] AVKit queried playable time range; valid=\(CMTIMERANGE_IS_VALID(range)); start=\(CMTimeGetSeconds(range.start)); duration=\(CMTimeGetSeconds(range.duration)); \(timebaseDiagnosticState()); \(audioSessionDiagnosticState())"
-            )
-        }
-        return range
-    }
-
-    func pictureInPictureControllerIsPlaybackPaused(
-        _ pictureInPictureController: AVPictureInPictureController
-    ) -> Bool {
-        let paused = !isPlaying
-        if lastPlaybackPausedQuery != paused {
-            lastPlaybackPausedQuery = paused
-            PiPDiagnostics.shared.log(
-                "PiP[\(diagnosticID)] AVKit queried playback paused; returned=\(paused); isPlaying=\(isPlaying); active=\(pictureInPictureController.isPictureInPictureActive); suspended=\(pictureInPictureController.isPictureInPictureSuspended); \(timebaseDiagnosticState())"
-            )
-        }
-        return paused
-    }
-
-    // AVKit requires this delegate method for sample-buffer PiP. Seeking is
-    // disabled with requiresLinearPlayback, so this is intentionally a no-op.
-    func pictureInPictureController(
-        _ pictureInPictureController: AVPictureInPictureController,
-        skipByInterval skipInterval: CMTime,
-        completion completionHandler: @escaping () -> Void
-    ) {
-        completionHandler()
-    }
-
-    func pictureInPictureController(
-        _ pictureInPictureController: AVPictureInPictureController,
         didTransitionToRenderSize newRenderSize: CMVideoDimensions
     ) {
         // The PiP system may resize its window independently of the source layer.
         // The source keeps a stable 16:9 frame and lets AVKit scale it.
-    }
-
-    func pictureInPictureControllerShouldProhibitBackgroundAudioPlayback(
-        _ pictureInPictureController: AVPictureInPictureController
-    ) -> Bool {
-        false
     }
 
     func pictureInPictureControllerDidStartPictureInPicture(

@@ -324,23 +324,14 @@ final class PiPTeleprompterController: NSObject,
             return
         }
 
-        if isPlaying {
-            // The display link continues producing live frames while PiP is
-            // paused. Rebase to the next frame before resuming so queued
-            // timestamps from the paused interval don't leave the renderer
-            // waiting for an old timeline.
-            let nextFrameTime = CMTime(value: Int64(frameIndex), timescale: frameRate)
-            let timeStatus = CMTimebaseSetTime(timebase, time: nextFrameTime)
-            let rateStatus = CMTimebaseSetRate(timebase, rate: 1.0)
-            PiPDiagnostics.shared.log(
-                "PiP[\(diagnosticID)] timebase resumed; frameIndex=\(frameIndex); timeStatus=\(timeStatus); rateStatus=\(rateStatus); \(timebaseDiagnosticState())"
-            )
-        } else {
-            let rateStatus = CMTimebaseSetRate(timebase, rate: 0.0)
-            PiPDiagnostics.shared.log(
-                "PiP[\(diagnosticID)] timebase paused; rateStatus=\(rateStatus); \(timebaseDiagnosticState())"
-            )
-        }
+        // This is a live video stream, not the teleprompter's scroll clock.
+        // Keep the sample-buffer timeline advancing even when the prompt is
+        // paused; freezing it fills the renderer queue and makes AVKit disable
+        // the PiP transport controls while the system Camera is foregrounded.
+        let rateStatus = CMTimebaseSetRate(timebase, rate: 1.0)
+        PiPDiagnostics.shared.log(
+            "PiP[\(diagnosticID)] timebase kept running; promptPlaying=\(isPlaying); rateStatus=\(rateStatus); \(timebaseDiagnosticState())"
+        )
     }
 
     private func timebaseDiagnosticState() -> String {

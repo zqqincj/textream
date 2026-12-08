@@ -9,26 +9,33 @@ import SwiftUI
 
 @MainActor
 private final class TeleprompterPiPContentViewController: AVPictureInPictureVideoCallViewController {
-    private let textLabel = UILabel()
+    private let textView = UITextView()
     private var script = ""
     private var characterOffset = 0
     private var fontSize: CGFloat = 34
     private var textColor: UIColor = .white
+    private var lastLineStart = -1
 
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = UIColor(red: 0.07, green: 0.085, blue: 0.13, alpha: 1)
-        textLabel.numberOfLines = 0
-        textLabel.lineBreakMode = .byWordWrapping
-        textLabel.textAlignment = .left
-        textLabel.adjustsFontSizeToFitWidth = false
-        view.addSubview(textLabel)
+        textView.isEditable = false
+        textView.isSelectable = false
+        textView.isScrollEnabled = true
+        textView.isUserInteractionEnabled = false
+        textView.showsVerticalScrollIndicator = false
+        textView.showsHorizontalScrollIndicator = false
+        textView.backgroundColor = .clear
+        textView.textContainer.lineFragmentPadding = 0
+        textView.textContainerInset = UIEdgeInsets(top: 20, left: 24, bottom: 20, right: 24)
+        view.addSubview(textView)
         applyText()
     }
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        textLabel.frame = view.bounds.insetBy(dx: 24, dy: 20)
+        textView.frame = view.bounds
+        textView.layoutManager.ensureLayout(for: textView.textContainer)
     }
 
     func update(script: String, characterOffset: Int, fontSize: CGFloat, textColor: UIColor) {
@@ -42,12 +49,35 @@ private final class TeleprompterPiPContentViewController: AVPictureInPictureVide
 
     private func applyText() {
         guard isViewLoaded else { return }
-        let characters = Array(script)
-        let offset = max(0, min(characterOffset, characters.count))
-        textLabel.text = String(characters.dropFirst(offset))
-        textLabel.font = .systemFont(ofSize: max(18, fontSize), weight: .semibold)
-        textLabel.textColor = textColor
-        textLabel.frame = view.bounds.insetBy(dx: 24, dy: 20)
+        let previousScript = textView.text
+        textView.font = .systemFont(ofSize: max(18, fontSize), weight: .semibold)
+        textView.textColor = textColor
+        if previousScript != script {
+            textView.text = script
+            lastLineStart = -1
+        }
+        textView.layoutManager.ensureLayout(for: textView.textContainer)
+
+        let utf16Offset = String(Array(script).prefix(max(0, min(characterOffset, Array(script).count)))).utf16.count
+        let textLength = textView.textStorage.length
+        guard textLength > 0 else { return }
+        let characterIndex = min(max(0, utf16Offset), textLength - 1)
+        var lineRange = NSRange(location: 0, length: 0)
+        let lineRect = textView.layoutManager.lineFragmentRect(
+            forGlyphAt: textView.layoutManager.glyphIndex(forCharacterAt: characterIndex),
+            effectiveRange: &lineRange
+        )
+        let lineStart = lineRange.location
+        guard lineStart != lastLineStart else { return }
+        lastLineStart = lineStart
+        let targetY = max(0, lineRect.minY - textView.textContainerInset.top)
+        UIView.animate(
+            withDuration: 0.16,
+            delay: 0,
+            options: [.beginFromCurrentState, .curveEaseOut, .allowUserInteraction]
+        ) {
+            self.textView.setContentOffset(CGPoint(x: 0, y: targetY), animated: false)
+        }
     }
 }
 

@@ -1,9 +1,9 @@
 import Foundation
 
 struct PromptMatcher {
-    private static let maximumSpokenSkip = 7
-    private static let maximumSourceSkip = 7
-    private static let maximumSubstitutionMismatches = 2
+    private static let maximumSpokenSkip = 5
+    private static let maximumSourceSkip = 5
+    private static let maximumSubstitutionMismatches = 1
 
     private(set) var source: PromptScript
     private(set) var recognizedCharacterCount: Int
@@ -66,7 +66,7 @@ struct PromptMatcher {
 
         recentMatchPositions.append(candidate)
         if recentMatchPositions.count > 3 { recentMatchPositions.removeFirst() }
-        let confirmed = recentMatchPositions.filter { abs($0 - candidate) <= 16 }.count >= 2
+        let confirmed = recentMatchPositions.filter { abs($0 - candidate) <= 12 }.count >= 2
 
         if SpeechTextAlignment.shouldCommit(
             characterResult: characterResult,

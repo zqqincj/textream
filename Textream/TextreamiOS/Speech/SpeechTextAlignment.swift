@@ -40,7 +40,7 @@ enum SpeechTextAlignment {
         return current
     }
 
-    static func bestOffset(characterResult: Int, wordResult: Int, agreementTolerance: Int = 28) -> Int {
+    static func bestOffset(characterResult: Int, wordResult: Int, agreementTolerance: Int = 22) -> Int {
         abs(characterResult - wordResult) <= agreementTolerance
             ? (characterResult + wordResult) / 2
             : max(characterResult, wordResult)

@@ -313,15 +313,21 @@ final class PromptSessionController {
 
     func toggleCameraVisibility() async {
         guard configuration.sessionMode == .read, !captureController.isRecording else { return }
+        let nextShowsCamera = !showsCamera
         let keepPiPPlaying = pipController.isPictureInPictureActive && isPromptRunning
         pipController.beginCaptureReconfiguration(keepPlaying: keepPiPPlaying)
         defer { pipController.endCaptureReconfiguration() }
-        showsCamera.toggle()
-        _ = await captureController.prepare(
-            cameraEnabled: showsCamera,
+        pipController.setCameraCaptureActive(nextShowsCamera)
+        showsCamera = nextShowsCamera
+        let prepared = await captureController.prepare(
+            cameraEnabled: nextShowsCamera,
             audioEnabled: configuration.requiresAudioCapture,
             audioAnalysisEnabled: configuration.audioAnalysisEnabled
         )
+        if !prepared, nextShowsCamera {
+            showsCamera = false
+            pipController.setCameraCaptureActive(false)
+        }
     }
 
     func beginManualScroll() {

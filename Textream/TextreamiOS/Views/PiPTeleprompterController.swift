@@ -57,6 +57,7 @@ final class PiPTeleprompterController: NSObject,
     private var captureReconfigurationDepth = 0
     private var keepPlayingAfterCaptureReconfiguration = false
     private var isBackgroundAudioCaptureActive = false
+    private var isCameraCaptureActive = false
     private var diagnosticTickCount = 0
     private var lastDiagnosticTickAt: CFTimeInterval = 0
     private var lastRendererSnapshot = ""
@@ -222,6 +223,17 @@ final class PiPTeleprompterController: NSObject,
         guard !active, isPictureInPictureActive, isPlaying else { return }
         synchronizeTimebasePlayback(isPlaying: true)
         isPlaying = true
+        pipController?.invalidatePlaybackState()
+    }
+
+    func setCameraCaptureActive(_ active: Bool) {
+        guard !isShuttingDown else { return }
+        isCameraCaptureActive = active
+        PiPDiagnostics.shared.log(
+            "PiP[\(diagnosticID)] camera capture active=\(active); appState=\(UIApplication.shared.applicationState.rawValue)"
+        )
+        guard active, isPictureInPictureActive, isPlaying else { return }
+        synchronizeTimebasePlayback(isPlaying: true)
         pipController?.invalidatePlaybackState()
     }
 
@@ -639,7 +651,8 @@ final class PiPTeleprompterController: NSObject,
         }
 
         if (captureReconfigurationDepth > 0 && keepPlayingAfterCaptureReconfiguration)
-            || (isBackgroundAudioCaptureActive && UIApplication.shared.applicationState != .active) {
+            || ((isBackgroundAudioCaptureActive || isCameraCaptureActive)
+                && UIApplication.shared.applicationState != .active) {
             pendingPlaybackPause?.cancel()
             pendingPlaybackPause = nil
             synchronizeTimebasePlayback(isPlaying: true)

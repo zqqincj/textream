@@ -380,14 +380,14 @@ final class PromptSessionController {
         // the independent audio-engine path while the system Camera is foregrounded.
         if configuration.followMode == .wordTracking, isPromptRunning {
             restoreCaptureAfterBackground = true
-            PiPDiagnostics.shared.log("Background speech handoff requested; ownCameraPreview=\\(showsCamera); captureRunning=\\(captureController.isSessionRunning)")
+            PiPDiagnostics.shared.log("Background speech handoff requested; ownCameraPreview=\(showsCamera); captureRunning=\(captureController.isSessionRunning)")
             _ = await captureController.prepare(
                 cameraEnabled: false,
                 audioEnabled: false,
                 audioAnalysisEnabled: false
             )
             let started = speechFollower.startBackgroundAudioEngineCapture()
-            PiPDiagnostics.shared.log("Background speech audio experiment; engineStarted=\\(started); promptRunning=\\(isPromptRunning)")
+            PiPDiagnostics.shared.log("Background speech audio experiment; engineStarted=\(started); promptRunning=\(isPromptRunning)")
         }
     }
 

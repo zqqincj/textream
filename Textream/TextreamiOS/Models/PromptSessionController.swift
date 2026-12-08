@@ -387,6 +387,10 @@ final class PromptSessionController {
         // preview is disabled. Release the app's AVCaptureSession before trying
         // the independent audio-engine path while the system Camera is foregrounded.
         if configuration.followMode == .wordTracking, isPromptRunning {
+            let keepPiPPlaying = pipController.isPictureInPictureActive || pipController.isStarting
+            if keepPiPPlaying {
+                pipController.setBackgroundAudioCaptureActive(true)
+            }
             restoreCaptureAfterBackground = true
             PiPDiagnostics.shared.log("Background speech handoff requested; ownCameraPreview=\(showsCamera); captureRunning=\(captureController.isSessionRunning)")
             _ = await captureController.prepare(
@@ -396,12 +400,16 @@ final class PromptSessionController {
             )
             let started = speechFollower.startBackgroundAudioEngineCapture()
             backgroundSpeechInputReady = started
+            if !started, keepPiPPlaying {
+                pipController.setBackgroundAudioCaptureActive(false)
+            }
             PiPDiagnostics.shared.log("Background speech audio experiment; engineStarted=\(started); promptRunning=\(isPromptRunning); canStartPrompt=\(canStartPrompt)")
         }
     }
 
     func handleSceneBecameActive() async {
         speechFollower.stopBackgroundAudioEngineCapture()
+        pipController.setBackgroundAudioCaptureActive(false)
         backgroundSpeechInputReady = false
         guard restoreCaptureAfterBackground,
               !pipController.isPictureInPictureActive else { return }

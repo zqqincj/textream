@@ -56,6 +56,7 @@ final class PiPTeleprompterController: NSObject,
     // request as a user pause.
     private var captureReconfigurationDepth = 0
     private var keepPlayingAfterCaptureReconfiguration = false
+    private var isBackgroundAudioCaptureActive = false
     private var diagnosticTickCount = 0
     private var lastDiagnosticTickAt: CFTimeInterval = 0
     private var lastRendererSnapshot = ""
@@ -210,6 +211,18 @@ final class PiPTeleprompterController: NSObject,
         PiPDiagnostics.shared.log(
             "PiP[\(diagnosticID)] capture reconfiguration ended; playback state restored"
         )
+    }
+
+    func setBackgroundAudioCaptureActive(_ active: Bool) {
+        guard !isShuttingDown else { return }
+        isBackgroundAudioCaptureActive = active
+        PiPDiagnostics.shared.log(
+            "PiP[\(diagnosticID)] background audio capture active=\(active); appState=\(UIApplication.shared.applicationState.rawValue)"
+        )
+        guard !active, isPictureInPictureActive, isPlaying else { return }
+        synchronizeTimebasePlayback(isPlaying: true)
+        isPlaying = true
+        pipController?.invalidatePlaybackState()
     }
 
     private func installSystemInterruptionObservers() {
@@ -625,14 +638,15 @@ final class PiPTeleprompterController: NSObject,
             return
         }
 
-        if captureReconfigurationDepth > 0 && keepPlayingAfterCaptureReconfiguration {
+        if (captureReconfigurationDepth > 0 && keepPlayingAfterCaptureReconfiguration)
+            || (isBackgroundAudioCaptureActive && UIApplication.shared.applicationState != .active) {
             pendingPlaybackPause?.cancel()
             pendingPlaybackPause = nil
             synchronizeTimebasePlayback(isPlaying: true)
             isPlaying = true
             pictureInPictureController.invalidatePlaybackState()
             PiPDiagnostics.shared.log(
-                "PiP[\(diagnosticID)] ignored transient pause during capture reconfiguration; playback state invalidated"
+                "PiP[\(diagnosticID)] ignored transient pause during capture/audio handoff; playback state invalidated"
             )
             return
         }

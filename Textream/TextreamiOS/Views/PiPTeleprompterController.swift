@@ -69,6 +69,7 @@ final class PiPTeleprompterController: NSObject,
         let controller = AVPictureInPictureController(contentSource: source)
         controller.delegate = self
         controller.canStartPictureInPictureAutomaticallyFromInline = false
+        PiPDiagnostics.shared.log("PiP[\(diagnosticID)] controller configured; requiresLinearPlayback=\(controller.requiresLinearPlayback); autoStart=\(controller.canStartPictureInPictureAutomaticallyFromInline)")
         pipController = controller
     }
 
@@ -225,7 +226,7 @@ final class PiPTeleprompterController: NSObject,
         let sampleRenderer = sampleBufferLayer.sampleBufferRenderer
         let controller = pipController
         PiPDiagnostics.shared.log(
-            "PiP[\(diagnosticID)] system state [\(context)]; active=\(controller?.isPictureInPictureActive ?? false); suspended=\(controller?.isPictureInPictureSuspended ?? false); possible=\(controller?.isPictureInPicturePossible ?? false); starting=\(isStarting); displayLink=\(displayLink != nil); layer=\(String(describing: sampleBufferLayer.status)); renderer=\(String(describing: sampleRenderer.status)); ready=\(sampleRenderer.isReadyForMoreMediaData); flushRequired=\(sampleRenderer.requiresFlushToResumeDecoding); error=\(String(describing: sampleRenderer.error)); frames=\(frameIndex)"
+            "PiP[\(diagnosticID)] system state [\(context)]; active=\(controller?.isPictureInPictureActive ?? false); suspended=\(controller?.isPictureInPictureSuspended ?? false); possible=\(controller?.isPictureInPicturePossible ?? false); requiresLinearPlayback=\(controller?.requiresLinearPlayback ?? false); isPlaying=\(isPlaying); audioInterrupted=\(isAudioSessionInterrupted); captureInterrupted=\(isCaptureSessionInterrupted); starting=\(isStarting); displayLink=\(displayLink != nil); layer=\(String(describing: sampleBufferLayer.status)); renderer=\(String(describing: sampleRenderer.status)); ready=\(sampleRenderer.isReadyForMoreMediaData); flushRequired=\(sampleRenderer.requiresFlushToResumeDecoding); error=\(String(describing: sampleRenderer.error)); frames=\(frameIndex)"
         )
     }
 
@@ -549,7 +550,7 @@ final class PiPTeleprompterController: NSObject,
             pendingPlaybackPause?.cancel()
             pendingPlaybackPause = nil
             isPlaying = true
-            PiPDiagnostics.shared.log("PiP[\(diagnosticID)] playback delegate setPlaying=true")
+            PiPDiagnostics.shared.log("PiP[\(diagnosticID)] playback delegate setPlaying=true; active=\(pictureInPictureController.isPictureInPictureActive); suspended=\(pictureInPictureController.isPictureInPictureSuspended); possible=\(pictureInPictureController.isPictureInPicturePossible); requiresLinearPlayback=\(pictureInPictureController.requiresLinearPlayback); renderer=\(String(describing: sampleBufferLayer.sampleBufferRenderer.status))")
             onPlaybackChanged?(true)
             return
         }
@@ -559,7 +560,7 @@ final class PiPTeleprompterController: NSObject,
         // interruption notifications time to arrive before treating it as
         // an intentional user pause.
         pendingPlaybackPause?.cancel()
-        PiPDiagnostics.shared.log("PiP[\(diagnosticID)] playback delegate setPlaying=false; awaiting interruption check")
+        PiPDiagnostics.shared.log("PiP[\(diagnosticID)] playback delegate setPlaying=false; awaiting interruption check; active=\(pictureInPictureController.isPictureInPictureActive); suspended=\(pictureInPictureController.isPictureInPictureSuspended); possible=\(pictureInPictureController.isPictureInPicturePossible); requiresLinearPlayback=\(pictureInPictureController.requiresLinearPlayback); audioInterrupted=\(isAudioSessionInterrupted); captureInterrupted=\(isCaptureSessionInterrupted); renderer=\(String(describing: sampleBufferLayer.sampleBufferRenderer.status))")
         pendingPlaybackPause = Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: 350_000_000)
             guard let self, !Task.isCancelled else { return }

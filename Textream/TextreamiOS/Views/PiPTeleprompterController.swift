@@ -66,7 +66,7 @@ final class PiPTeleprompterController: NSObject,
     override init() {
         super.init()
         sampleBufferLayer.videoGravity = .resizeAspect
-        sampleBufferLayer.backgroundColor = UIColor.black.cgColor
+        sampleBufferLayer.backgroundColor = UIColor(red: 0.07, green: 0.085, blue: 0.13, alpha: 1).cgColor
         configureTimebase()
         installSystemInterruptionObservers()
 
@@ -540,7 +540,7 @@ final class PiPTeleprompterController: NSObject,
         let previousLayer = sampleBufferLayer
         let replacementLayer = AVSampleBufferDisplayLayer()
         replacementLayer.videoGravity = .resizeAspect
-        replacementLayer.backgroundColor = UIColor.black.cgColor
+        replacementLayer.backgroundColor = UIColor(red: 0.07, green: 0.085, blue: 0.13, alpha: 1).cgColor
         previousLayer.removeFromSuperlayer()
         hostView.layer.addSublayer(replacementLayer)
         replacementLayer.frame = hostView.bounds
@@ -857,7 +857,9 @@ private final class PiPTeleprompterRenderer {
         ) else { return }
 
         let canvas = CGRect(x: 0, y: 0, width: width, height: height)
-        context.setFillColor(UIColor(red: 0.025, green: 0.035, blue: 0.06, alpha: 1).cgColor)
+        // Keep the PiP prompt readable beneath AVKit's temporary control
+        // overlay dimming, especially while the camera owns the foreground.
+        context.setFillColor(UIColor(red: 0.07, green: 0.085, blue: 0.13, alpha: 1).cgColor)
         context.fill(canvas)
 
         let paragraph = NSMutableParagraphStyle()
@@ -886,7 +888,7 @@ private final class PiPTeleprompterRenderer {
             if readLength > 0 {
                 attributed.addAttribute(
                     .foregroundColor,
-                    value: textColor.withAlphaComponent(0.42),
+                    value: textColor.withAlphaComponent(0.58),
                     range: NSRange(location: 0, length: readLength)
                 )
             }

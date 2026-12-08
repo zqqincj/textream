@@ -497,7 +497,7 @@ final class PiPTeleprompterController: NSObject,
         PiPDiagnostics.shared.log("PiP didStart; renderer=\(String(describing: sampleBufferLayer.sampleBufferRenderer.status)); frames=\(frameIndex)")
         if isShuttingDown {
             PiPDiagnostics.shared.log("PiP[\(diagnosticID)] start completed during shutdown; stopping immediately")
-            pipController.stopPictureInPicture()
+            pictureInPictureController.stopPictureInPicture()
         }
     }
 

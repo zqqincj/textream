@@ -37,6 +37,9 @@ final class PiPTeleprompterController: NSObject,
     private var isPlaying = true
     private var pendingPlaybackPause: Task<Void, Never>?
     private var isShuttingDown = false
+    // True only after startPictureInPicture() has been handed to AVKit.
+    // `isStarting` also covers the first-frame preparation period.
+    private var hasPendingAVKitStart = false
     private let diagnosticID = String(UUID().uuidString.prefix(8))
     private var shouldStartPictureInPictureAfterFirstFrame = false
     private var pictureInPictureStartRequestedAt: CFTimeInterval?
@@ -135,7 +138,10 @@ final class PiPTeleprompterController: NSObject,
         pendingPlaybackPause = nil
         NotificationCenter.default.removeObserver(self)
         PiPDiagnostics.shared.log("PiP[\(diagnosticID)] shutdown requested")
-        if pipController?.isPictureInPictureActive == true {
+        if pipController?.isPictureInPictureActive == true || hasPendingAVKitStart {
+            // Do not release the AVKit controller/delegate while a start request
+            // is still being resolved. AVKit must deliver didStop or failedToStart
+            // before this session relinquishes its PiP resources.
             pipController?.stopPictureInPicture()
         } else {
             stop()
@@ -367,6 +373,8 @@ final class PiPTeleprompterController: NSObject,
 
         shouldStartPictureInPictureAfterFirstFrame = false
         pictureInPictureStartRequestedAt = nil
+        hasPendingAVKitStart = true
+        PiPDiagnostics.shared.log("PiP[\(diagnosticID)] AVKit start dispatched")
         pipController.startPictureInPicture()
     }
 
@@ -483,15 +491,21 @@ final class PiPTeleprompterController: NSObject,
         _ pictureInPictureController: AVPictureInPictureController
     ) {
         isStarting = false
+        hasPendingAVKitStart = false
         shouldStartPictureInPictureAfterFirstFrame = false
         isPictureInPictureActive = true
         PiPDiagnostics.shared.log("PiP didStart; renderer=\(String(describing: sampleBufferLayer.sampleBufferRenderer.status)); frames=\(frameIndex)")
+        if isShuttingDown {
+            PiPDiagnostics.shared.log("PiP[\(diagnosticID)] start completed during shutdown; stopping immediately")
+            pipController.stopPictureInPicture()
+        }
     }
 
     func pictureInPictureControllerDidStopPictureInPicture(
         _ pictureInPictureController: AVPictureInPictureController
     ) {
         isStarting = false
+        hasPendingAVKitStart = false
         shouldStartPictureInPictureAfterFirstFrame = false
         isPictureInPictureActive = false
         PiPDiagnostics.shared.log("PiP[\(diagnosticID)] didStop; renderer=\(String(describing: sampleBufferLayer.sampleBufferRenderer.status)); frames=\(frameIndex)")
@@ -504,6 +518,7 @@ final class PiPTeleprompterController: NSObject,
         failedToStartPictureInPictureWithError error: Error
     ) {
         isStarting = false
+        hasPendingAVKitStart = false
         shouldStartPictureInPictureAfterFirstFrame = false
         pictureInPictureStartRequestedAt = nil
         isPictureInPictureActive = false

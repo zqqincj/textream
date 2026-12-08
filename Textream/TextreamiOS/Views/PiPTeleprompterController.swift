@@ -221,7 +221,7 @@ final class PiPTeleprompterController: NSObject,
         let sampleRenderer = sampleBufferLayer.sampleBufferRenderer
         let controller = pipController
         PiPDiagnostics.shared.log(
-            "PiP[\\(diagnosticID)] system state [\\(context)]; active=\\(controller?.isPictureInPictureActive ?? false); suspended=\\(controller?.isPictureInPictureSuspended ?? false); possible=\\(controller?.isPictureInPicturePossible ?? false); starting=\\(isStarting); displayLink=\\(displayLink != nil); layer=\\(String(describing: sampleBufferLayer.status)); renderer=\\(String(describing: sampleRenderer.status)); ready=\\(sampleRenderer.isReadyForMoreMediaData); flushRequired=\\(sampleRenderer.requiresFlushToResumeDecoding); error=\\(String(describing: sampleRenderer.error)); frames=\\(frameIndex)"
+            "PiP[\(diagnosticID)] system state [\(context)]; active=\(controller?.isPictureInPictureActive ?? false); suspended=\(controller?.isPictureInPictureSuspended ?? false); possible=\(controller?.isPictureInPicturePossible ?? false); starting=\(isStarting); displayLink=\(displayLink != nil); layer=\(String(describing: sampleBufferLayer.status)); renderer=\(String(describing: sampleRenderer.status)); ready=\(sampleRenderer.isReadyForMoreMediaData); flushRequired=\(sampleRenderer.requiresFlushToResumeDecoding); error=\(String(describing: sampleRenderer.error)); frames=\(frameIndex)"
         )
     }
 

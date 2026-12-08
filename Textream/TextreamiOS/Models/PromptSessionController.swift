@@ -92,9 +92,6 @@ final class PromptSessionController {
         captureController = CaptureController()
         pipController = PiPTeleprompterController()
         captureController.connectSpeechFollower(speechFollower)
-        pipController.onPlaybackChanged = { [weak self] isPlaying in
-            self?.setPromptRunning(isPlaying)
-        }
     }
 
     var effectiveCharacterCount: Int {

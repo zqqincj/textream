@@ -21,8 +21,6 @@ final class PiPTeleprompterController: NSObject,
     private(set) var isStarting = false
     private(set) var errorMessage: String?
 
-    var onPlaybackChanged: ((Bool) -> Void)?
-
     private let displaySize = CGSize(width: 720, height: 405)
     private let frameRate: Int32 = 15
     private var sampleBufferLayer = AVSampleBufferDisplayLayer()
@@ -648,7 +646,6 @@ final class PiPTeleprompterController: NSObject,
             // delegate state after accepting its request to resume playback.
             pictureInPictureController.invalidatePlaybackState()
             PiPDiagnostics.shared.log("PiP[\(diagnosticID)] playback delegate setPlaying=true; playback state invalidated; active=\(pictureInPictureController.isPictureInPictureActive); suspended=\(pictureInPictureController.isPictureInPictureSuspended); possible=\(pictureInPictureController.isPictureInPicturePossible); requiresLinearPlayback=\(pictureInPictureController.requiresLinearPlayback); renderer=\(String(describing: sampleBufferLayer.sampleBufferRenderer.status))")
-            onPlaybackChanged?(true)
             return
         }
 
@@ -686,7 +683,6 @@ final class PiPTeleprompterController: NSObject,
             // cached playback state is invalidated.
             self.pipController?.invalidatePlaybackState()
             PiPDiagnostics.shared.log("PiP[\(self.diagnosticID)] playback pause confirmed; playback state invalidated")
-            self.onPlaybackChanged?(false)
         }
     }
 

@@ -1,6 +1,10 @@
 import Foundation
 
 struct PromptMatcher {
+    private static let maximumSpokenSkip = 7
+    private static let maximumSourceSkip = 7
+    private static let maximumSubstitutionMismatches = 2
+
     private(set) var source: PromptScript
     private(set) var recognizedCharacterCount: Int
     private(set) var matchStartOffset: Int
@@ -62,7 +66,7 @@ struct PromptMatcher {
 
         recentMatchPositions.append(candidate)
         if recentMatchPositions.count > 3 { recentMatchPositions.removeFirst() }
-        let confirmed = recentMatchPositions.filter { abs($0 - candidate) <= 10 }.count >= 2
+        let confirmed = recentMatchPositions.filter { abs($0 - candidate) <= 16 }.count >= 2
 
         if SpeechTextAlignment.shouldCommit(
             characterResult: characterResult,
@@ -84,6 +88,7 @@ struct PromptMatcher {
         var sourceIndex = 0
         var spokenIndex = 0
         var lastGoodSourceIndex = 0
+        var substitutionMismatches = 0
 
         while sourceIndex < sourceCharacters.count && spokenIndex < spokenCharacters.count {
             let sourceCharacter = sourceCharacters[sourceIndex]
@@ -112,7 +117,10 @@ struct PromptMatcher {
             }
 
             var found = false
-            let maxSpokenSkip = min(5, spokenCharacters.count - spokenIndex - 1)
+            let maxSpokenSkip = min(
+                Self.maximumSpokenSkip,
+                spokenCharacters.count - spokenIndex - 1
+            )
             if maxSpokenSkip >= 1 {
                 for skip in 1...maxSpokenSkip where spokenCharacters[spokenIndex + skip] == sourceCharacter {
                     spokenIndex += skip
@@ -122,7 +130,10 @@ struct PromptMatcher {
             }
             if found { continue }
 
-            let maxSourceSkip = min(5, sourceCharacters.count - sourceIndex - 1)
+            let maxSourceSkip = min(
+                Self.maximumSourceSkip,
+                sourceCharacters.count - sourceIndex - 1
+            )
             if maxSourceSkip >= 1 {
                 for skip in 1...maxSourceSkip where sourceCharacters[sourceIndex + skip] == spokenCharacter {
                     sourceIndex += skip
@@ -131,7 +142,20 @@ struct PromptMatcher {
                 }
             }
             if found { continue }
+
+            // Speech recognition occasionally substitutes a character while
+            // the speaker is clearly progressing through the script. Permit
+            // a small number of substitutions instead of waiting for an
+            // exact character match and making the follower feel stuck.
+            if substitutionMismatches < Self.maximumSubstitutionMismatches {
+                sourceIndex += 1
+                spokenIndex += 1
+                substitutionMismatches += 1
+                lastGoodSourceIndex = sourceIndex
+                continue
+            }
             spokenIndex += 1
+            substitutionMismatches = 0
         }
 
         while sourceIndex < sourceCharacters.count {
@@ -173,7 +197,10 @@ struct PromptMatcher {
             }
 
             var foundSpoken = false
-            let maximumSpokenSkip = min(5, spokenWords.count - spokenIndex - 1)
+            let maximumSpokenSkip = min(
+                Self.maximumSpokenSkip,
+                spokenWords.count - spokenIndex - 1
+            )
             if maximumSpokenSkip >= 1 {
                 for skip in 1...maximumSpokenSkip {
                     let next = spokenWords[spokenIndex + skip].filter { $0.isLetter || $0.isNumber }
@@ -187,7 +214,10 @@ struct PromptMatcher {
             if foundSpoken { continue }
 
             var foundSource = false
-            let maximumSourceSkip = min(5, sourceWords.endIndex - sourceIndex - 1)
+            let maximumSourceSkip = min(
+                Self.maximumSourceSkip,
+                sourceWords.endIndex - sourceIndex - 1
+            )
             if maximumSourceSkip >= 1 {
                 for skip in 1...maximumSourceSkip {
                     let next = sourceWords[sourceIndex + skip]

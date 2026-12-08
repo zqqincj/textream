@@ -718,6 +718,16 @@ final class PiPTeleprompterController: NSObject,
         return paused
     }
 
+    // AVKit requires this delegate method for sample-buffer PiP. Seeking is
+    // disabled with requiresLinearPlayback, so this is intentionally a no-op.
+    func pictureInPictureController(
+        _ pictureInPictureController: AVPictureInPictureController,
+        skipByInterval skipInterval: CMTime,
+        completion completionHandler: @escaping () -> Void
+    ) {
+        completionHandler()
+    }
+
     func pictureInPictureController(
         _ pictureInPictureController: AVPictureInPictureController,
         didTransitionToRenderSize newRenderSize: CMVideoDimensions

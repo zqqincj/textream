@@ -50,6 +50,12 @@ final class PiPTeleprompterController: NSObject,
     private var attemptedRendererRecoveryDuringInterruption = false
     private var isAudioSessionInterrupted = false
     private var isCaptureSessionInterrupted = false
+    // AVCaptureSession can cause AVKit to request a transient pause while the
+    // app reconfigures its camera/audio session. Keep the PiP transport state
+    // playing during that explicitly marked window instead of treating the
+    // request as a user pause.
+    private var captureReconfigurationDepth = 0
+    private var keepPlayingAfterCaptureReconfiguration = false
     private var diagnosticTickCount = 0
     private var lastDiagnosticTickAt: CFTimeInterval = 0
     private var lastRendererSnapshot = ""
@@ -176,6 +182,34 @@ final class PiPTeleprompterController: NSObject,
 
     private var isSystemMediaInterrupted: Bool {
         isAudioSessionInterrupted || isCaptureSessionInterrupted
+    }
+
+    func beginCaptureReconfiguration(keepPlaying: Bool) {
+        guard !isShuttingDown else { return }
+        captureReconfigurationDepth += 1
+        keepPlayingAfterCaptureReconfiguration = keepPlayingAfterCaptureReconfiguration || keepPlaying
+        PiPDiagnostics.shared.log(
+            "PiP[\(diagnosticID)] capture reconfiguration began; depth=\(captureReconfigurationDepth); keepPlaying=\(keepPlayingAfterCaptureReconfiguration)"
+        )
+    }
+
+    func endCaptureReconfiguration() {
+        guard captureReconfigurationDepth > 0 else { return }
+        captureReconfigurationDepth -= 1
+        guard captureReconfigurationDepth == 0 else { return }
+
+        let shouldKeepPlaying = keepPlayingAfterCaptureReconfiguration
+        keepPlayingAfterCaptureReconfiguration = false
+        guard shouldKeepPlaying, isPictureInPictureActive else { return }
+
+        pendingPlaybackPause?.cancel()
+        pendingPlaybackPause = nil
+        synchronizeTimebasePlayback(isPlaying: true)
+        isPlaying = true
+        pipController?.invalidatePlaybackState()
+        PiPDiagnostics.shared.log(
+            "PiP[\(diagnosticID)] capture reconfiguration ended; playback state restored"
+        )
     }
 
     private func installSystemInterruptionObservers() {
@@ -588,6 +622,18 @@ final class PiPTeleprompterController: NSObject,
             pictureInPictureController.invalidatePlaybackState()
             PiPDiagnostics.shared.log("PiP[\(diagnosticID)] playback delegate setPlaying=true; playback state invalidated; active=\(pictureInPictureController.isPictureInPictureActive); suspended=\(pictureInPictureController.isPictureInPictureSuspended); possible=\(pictureInPictureController.isPictureInPicturePossible); requiresLinearPlayback=\(pictureInPictureController.requiresLinearPlayback); renderer=\(String(describing: sampleBufferLayer.sampleBufferRenderer.status))")
             onPlaybackChanged?(true)
+            return
+        }
+
+        if captureReconfigurationDepth > 0 && keepPlayingAfterCaptureReconfiguration {
+            pendingPlaybackPause?.cancel()
+            pendingPlaybackPause = nil
+            synchronizeTimebasePlayback(isPlaying: true)
+            isPlaying = true
+            pictureInPictureController.invalidatePlaybackState()
+            PiPDiagnostics.shared.log(
+                "PiP[\(diagnosticID)] ignored transient pause during capture reconfiguration; playback state invalidated"
+            )
             return
         }
 

@@ -313,6 +313,9 @@ final class PromptSessionController {
 
     func toggleCameraVisibility() async {
         guard configuration.sessionMode == .read, !captureController.isRecording else { return }
+        let keepPiPPlaying = pipController.isPictureInPictureActive && isPromptRunning
+        pipController.beginCaptureReconfiguration(keepPlaying: keepPiPPlaying)
+        defer { pipController.endCaptureReconfiguration() }
         showsCamera.toggle()
         _ = await captureController.prepare(
             cameraEnabled: showsCamera,

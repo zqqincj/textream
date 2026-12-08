@@ -53,6 +53,7 @@ final class PiPTeleprompterController: NSObject,
     private var diagnosticTickCount = 0
     private var lastDiagnosticTickAt: CFTimeInterval = 0
     private var lastRendererSnapshot = ""
+    private var lastPlaybackPausedQuery: Bool?
 
     override init() {
         super.init()
@@ -307,6 +308,13 @@ final class PiPTeleprompterController: NSObject,
         if isPictureInPictureActive, displayLink == nil {
             startDisplayLink()
         }
+    }
+
+    private func timebaseDiagnosticState() -> String {
+        guard let timebase else { return "timebase=nil" }
+        let currentTime = CMTimebaseGetTime(timebase)
+        let rate = CMTimebaseGetRate(timebase)
+        return "timebaseTime=\(CMTimeGetSeconds(currentTime));timebaseRate=\(rate)"
     }
 
     private func configureTimebase() {
@@ -585,7 +593,14 @@ final class PiPTeleprompterController: NSObject,
     func pictureInPictureControllerIsPlaybackPaused(
         _ pictureInPictureController: AVPictureInPictureController
     ) -> Bool {
-        !isPlaying
+        let paused = !isPlaying
+        if lastPlaybackPausedQuery != paused {
+            lastPlaybackPausedQuery = paused
+            PiPDiagnostics.shared.log(
+                "PiP[\(diagnosticID)] AVKit queried playback paused; returned=\(paused); isPlaying=\(isPlaying); active=\(pictureInPictureController.isPictureInPictureActive); suspended=\(pictureInPictureController.isPictureInPictureSuspended); \(timebaseDiagnosticState())"
+            )
+        }
+        return paused
     }
 
     func pictureInPictureController(
@@ -593,8 +608,18 @@ final class PiPTeleprompterController: NSObject,
         skipByInterval skipInterval: CMTime,
         completion completionHandler: @escaping () -> Void
     ) {
-        onSkipInterval?(CMTimeGetSeconds(skipInterval))
+        let seconds = CMTimeGetSeconds(skipInterval)
+        PiPDiagnostics.shared.log(
+            "PiP[\(diagnosticID)] AVKit skip request; interval=\(seconds); isPlaying=\(isPlaying); \(timebaseDiagnosticState())"
+        )
+        onSkipInterval?(seconds)
+        PiPDiagnostics.shared.log(
+            "PiP[\(diagnosticID)] AVKit skip handler returned; interval=\(seconds); \(timebaseDiagnosticState())"
+        )
         completionHandler()
+        PiPDiagnostics.shared.log(
+            "PiP[\(diagnosticID)] AVKit skip completion called; interval=\(seconds)"
+        )
     }
 
     func pictureInPictureController(

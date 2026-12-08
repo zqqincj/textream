@@ -30,6 +30,7 @@ final class SpeechFollower {
     @ObservationIgnored private var lastJumpAt = Date.distantPast
     @ObservationIgnored private let backgroundAudioEngine = AVAudioEngine()
     @ObservationIgnored private var isBackgroundAudioEngineRunning = false
+    @ObservationIgnored nonisolated(unsafe) private var backgroundAudioBufferCount = 0
 
     @ObservationIgnored nonisolated private let requestLock = NSLock()
     @ObservationIgnored nonisolated(unsafe) private var recognitionRequest: SFSpeechAudioBufferRecognitionRequest?
@@ -151,15 +152,29 @@ final class SpeechFollower {
     nonisolated func consumeAudioPCMBuffer(_ buffer: AVAudioPCMBuffer) {
         requestLock.lock()
         recognitionRequest?.append(buffer)
+        backgroundAudioBufferCount += 1
+        let count = backgroundAudioBufferCount
         requestLock.unlock()
+
+        if count == 1 || count.isMultiple(of: 100) {
+            PiPDiagnostics.shared.log(
+                "Background AVAudioEngine input; buffers=\\(count); frames=\\(buffer.frameLength); sampleRate=\\(buffer.format.sampleRate); channels=\\(buffer.format.channelCount)"
+            )
+        }
     }
 
     /// Experimental fallback: feed Speech directly from AVAudioEngine while
     /// the app's AVCaptureSession is released for another camera app.
     func startBackgroundAudioEngineCapture() -> Bool {
-        guard !isBackgroundAudioEngineRunning else { return true }
+        guard !isBackgroundAudioEngineRunning else {
+            PiPDiagnostics.shared.log("Background AVAudioEngine already running; buffers=\\(backgroundAudioBufferCount)")
+            return true
+        }
         do {
             let audioSession = AVAudioSession.sharedInstance()
+            PiPDiagnostics.shared.log(
+                "Background AVAudioEngine setup; category=\\(audioSession.category.rawValue); mode=\\(audioSession.mode.rawValue); inputAvailable=\\(audioSession.isInputAvailable); routeInputs=[\\(audioSession.currentRoute.inputs.map { $0.portType.rawValue + ":" + $0.portName }.joined(separator: ","))]"
+            )
             try audioSession.setCategory(
                 .playAndRecord,
                 mode: .measurement,
@@ -170,16 +185,21 @@ final class SpeechFollower {
             let input = backgroundAudioEngine.inputNode
             let format = input.outputFormat(forBus: 0)
             guard format.channelCount > 0, format.sampleRate > 0 else {
-                PiPDiagnostics.shared.log("Background AVAudioEngine unavailable; invalid input format")
+                PiPDiagnostics.shared.log("Background AVAudioEngine unavailable; invalid input format; sampleRate=\\(format.sampleRate); channels=\\(format.channelCount)")
                 return false
             }
+            requestLock.lock()
+            backgroundAudioBufferCount = 0
+            requestLock.unlock()
             input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
                 self?.consumeAudioPCMBuffer(buffer)
             }
             backgroundAudioEngine.prepare()
             try backgroundAudioEngine.start()
             isBackgroundAudioEngineRunning = true
-            PiPDiagnostics.shared.log("Background AVAudioEngine started; sampleRate=\\(format.sampleRate); channels=\\(format.channelCount)")
+            PiPDiagnostics.shared.log(
+                "Background AVAudioEngine started; sampleRate=\\(format.sampleRate); channels=\\(format.channelCount); inputAvailable=\\(audioSession.isInputAvailable); routeInputs=[\\(audioSession.currentRoute.inputs.map { $0.portType.rawValue + ":" + $0.portName }.joined(separator: ","))]"
+            )
             return true
         } catch {
             backgroundAudioEngine.inputNode.removeTap(onBus: 0)
